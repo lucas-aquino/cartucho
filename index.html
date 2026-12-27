@@ -403,7 +403,9 @@ const render=async()=>{const seq=S.mode=='song'?S.song:[cur],sd=15/S.bpm,n=seq.r
  w(0,'RIFF');d.setUint32(4,36+L.length*4,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,2,true);d.setUint32(24,44100,true);d.setUint32(28,176400,true);d.setUint16(32,4,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,L.length*4,true);
  for(let i=0;i<L.length;i++){d.setInt16(44+i*4,clamp(L[i],-1,1)*32767,true);d.setInt16(46+i*4,clamp(Q[i],-1,1)*32767,true)}return new Blob([d],{type:'audio/wav'})};
 self.rackRender=render;
-if(window.claude?.use)claude.use('downloads').then(dl=>{if(!dl)return;$('wav').hidden=false;$('wav').onclick=async()=>{$('wav').disabled=true;say('Generando el WAV…');let b;try{b=await render()}catch(e){say('No se pudo generar el audio. Prueba con una canción más corta.')}if(b)try{await dl.save({filename:'cartucho.wav',data:b});say('WAV listo.')}catch(e){say('El WAV no se guardó.')}$('wav').disabled=false}}).catch(()=>{});
+// Fuera de claude.ai no existe esa función: el navegador descarga el archivo directamente
+const direct={save({filename,data}){const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),1e4)}};
+(window.claude?.use?claude.use('downloads'):Promise.resolve(direct)).then(dl=>{if(!dl)return;$('wav').hidden=false;$('wav').onclick=async()=>{$('wav').disabled=true;say('Generando el WAV…');let b;try{b=await render()}catch(e){say('No se pudo generar el audio. Prueba con una canción más corta.')}if(b)try{await dl.save({filename:'cartucho.wav',data:b});say('WAV listo.')}catch(e){say('El WAV no se guardó.')}$('wav').disabled=false}}).catch(()=>{});
 
 /* ---------- Pantalla ---------- */
 const SC=$('scope'),buf=new Uint8Array(1024),calm=matchMedia('(prefers-reduced-motion:reduce)');
