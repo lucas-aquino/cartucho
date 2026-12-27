@@ -384,6 +384,9 @@ let tool='draw',ns=new Set(),ins=0,nclip=null,act=null,last=1,pushed=false;
 const key=o=>o.s*128+o.n,end=o=>Math.min(o.s+o.l,len()),list=()=>flat(arr()),seen=()=>list().filter(o=>o.s<len());
 const picked=()=>seen().filter(o=>ns.has(key(o)));
 // Mientras suena, la barra acompaña la reproducción; al parar vuelve a donde se la dejó
+// Guías: líneas donde empieza y termina la nota que se crea o se alarga. Quedan un momento al soltar el dedo
+let gk=null,gt=0;
+const guide=k=>{clearTimeout(gt);gk=k},unguide=()=>{clearTimeout(gt);if(gk!==null)gt=setTimeout(()=>{gk=null;roll()},900)};
 const head=()=>playing&&now&&now.p==cur&&act?.t!='rule'?now.s:ins;
 const area=()=>{const w=V.clientWidth-KW,h=V.clientHeight,vl=h>280?52:0;return{w,h:h-RUL-vl,vl}};
 const bound=()=>{const{w,h}=area(),L=len();Z.cw=clamp(Z.cw,Math.max(8,w/L),Math.max(140,w/L));Z.rh=clamp(Z.rh,Math.max(8,h/(TOP-LOW+1)),60);Z.x=clamp(Z.x,0,Math.max(0,L*Z.cw-w));Z.y=clamp(Z.y,0,Math.max(0,(TOP-LOW+1)*Z.rh-h))};
@@ -409,8 +412,13 @@ const roll=()=>{if(!RO)return mini();bound();const[x,w,h]=size(V),{h:gh,vl}=area
  for(let n=n1;n>=n0;n--){const b=NN[n%12].length>1,y=Y(n);x.fillStyle=act&&act.key==n?K('#f0b429'):b?K('#1b0a0d'):K('#f4efe4');x.fillRect(0,y,KW-3,Z.rh-1);if(n%12==0||Z.rh>=17){x.fillStyle=b?K('#f4efe4'):K('#8e1b2e');x.fillText(nn(n),7,y+Z.rh/2)}}x.restore();
  // regla: el número de paso y la barra de tiempo
  x.fillStyle=K('#1d090d');x.fillRect(0,0,w,RUL);x.save();x.beginPath();x.rect(KW,0,w-KW,h);x.clip();x.font='600 13px Archivo,sans-serif';
- for(let s=s0;s<=s1;s++)if(s%4==0||Z.cw>=34){x.fillStyle=s%4?K('#9b6a70'):K('#f7ebe0');x.fillText(s+1,X(s)+5,RUL/2)}
- x.fillStyle='#4fc46a';x.fillRect(X(bar),0,2,GB);x.beginPath();x.moveTo(X(bar)-10,0);x.lineTo(X(bar)+12,0);x.lineTo(X(bar)+12,8);x.lineTo(X(bar)+1,19);x.lineTo(X(bar)-10,8);x.fill();x.restore();
+ const o=gk!==null&&a.find(o=>key(o)==gk),near=s=>o&&X(s)>X(o.s)-24&&X(s)<Math.max(X(end(o))+4,X(o.s)+62);
+ for(let s=s0;s<=s1;s++)if((s%4==0||Z.cw>=34)&&!near(s)){x.fillStyle=s%4?K('#9b6a70'):K('#f7ebe0');x.fillText(s+1,X(s)+5,RUL/2)}
+ x.fillStyle='#4fc46a';x.fillRect(X(bar),0,2,GB);x.beginPath();x.moveTo(X(bar)-10,0);x.lineTo(X(bar)+12,0);x.lineTo(X(bar)+12,8);x.lineTo(X(bar)+1,19);x.lineTo(X(bar)-10,8);x.fill();
+ if(o){const A=X(o.s),B=X(end(o)),p=o.s+1,u=end(o),c=K('#fff3cf');x.fillStyle=c;x.fillRect(A-1,0,2,h);x.fillRect(B-1,0,2,h);x.font='700 14px Archivo,sans-serif';x.textAlign='center';
+  const tag=(s,l)=>{const W=x.measureText(s).width+12;l=clamp(l==1?B-W:A,KW,w-W);x.fillStyle=c;x.fillRect(l,4,W,RUL-8);x.fillStyle='#2b1216';x.fillText(s,l+W/2,RUL/2+1)};
+  if(u==p)tag(String(p),0);else if(B-A<58)tag(p+'–'+u,0);else{tag(String(p),0);tag(String(u),1)}x.textAlign='left'}
+ x.restore();
  bars()};
 
 /* Barras de desplazamiento */
@@ -428,13 +436,13 @@ const setArr=a=>{S.pats[cur].d[sel]=a};
 const at=p=>({s:clamp(Math.floor((p.x-KW+Z.x)/Z.cw),0,len()-1),n:clamp(TOP-Math.floor((p.y-RUL+Z.y)/Z.rh),LOW,TOP),cx:p.x-KW+Z.x,cy:p.y-RUL+Z.y});
 // Mueve notas de una lista; si caen sobre una igual, la reemplazan
 const shifted=(l,ks,ds,dn)=>{const g=l.filter(o=>ks.has(key(o))),S1=g.map(o=>o.s),N=g.map(o=>o.n);ds=clamp(ds,-Math.min(...S1),len()-1-Math.max(...S1));dn=clamp(dn,LOW-Math.min(...N),TOP-Math.max(...N));const m=g.map(o=>({...o,s:o.s+ds,n:o.n+dn}));return{l:[...l.filter(o=>!ks.has(key(o))),...m],ks:new Set(m.map(key)),dn}};
-const begin=p=>{const l=list(),q=at(p),{h:gh,vl}=area();act={base:JSON.parse(JSON.stringify(arr())),b0:S.ch[sel].base,keep:[...ns],p,q,l};
+const begin=p=>{guide(null);const l=list(),q=at(p),{h:gh,vl}=area();act={base:JSON.parse(JSON.stringify(arr())),b0:S.ch[sel].base,keep:[...ns],p,q,l};
  if(vl&&p.y>=RUL+gh){act.t='vel';return drag(p)}
  if(p.y<RUL){act.t='rule';return drag(p)}
  if(p.x<KW){act.t='key';act.key=q.n;ear(q.n);return roll()}
  const o=l.find(o=>o.s<len()&&o.n==q.n&&o.s<=q.s&&q.s<end(o));
- const add=n=>{l.push(n);setArr(pack(l));act.l=list();act.o=n;S.ch[sel].base=n.n;ear(n.n)};
- if(o){const W=(end(o)-o.s)*Z.cw,e=end(o)*Z.cw-q.cx;act.o=o;act.ds=act.dn=0;if(tool=='hand'&&!ns.has(key(o)))ns=new Set([key(o)]);act.ks=ns.has(key(o))?new Set(picked().map(key)):new Set([key(o)]);act.t=tool!='sel'&&e<Math.min(16,W*.35)?'size':'move';ear(o.n,o.v)}
+ const add=n=>{l.push(n);setArr(pack(l));act.l=list();act.o=n;S.ch[sel].base=n.n;ear(n.n);act.nu=true;guide(key(n))};
+ if(o){const W=(end(o)-o.s)*Z.cw,e=end(o)*Z.cw-q.cx;act.o=o;act.ds=act.dn=0;if(tool=='hand'&&!ns.has(key(o)))ns=new Set([key(o)]);act.ks=ns.has(key(o))?new Set(picked().map(key)):new Set([key(o)]);act.t=tool!='sel'&&e<Math.min(16,W*.35)?'size':'move';if(act.t=='size')guide(key(o));ear(o.n,o.v)}
  else if(tool=='draw'){ns.clear();act.t='new';add({s:q.s,n:q.n,v:1,l:Math.min(last,len()-q.s)})}
  // La manito, en un lugar vacío: un toque crea una nota de 4 pasos; mantener presionado abre el recuadro de selección
  else if(tool=='hand'){act.t='wait';act.make=()=>{act.t='move';act.ds=act.dn=0;add({s:q.s,n:q.n,v:1,l:Math.min(4,len()-q.s)});ns=new Set([key(act.o)]);act.ks=new Set(ns)};
@@ -448,13 +456,13 @@ const drag=p=>{if(!act)return;if(act.t=='wait'){if(Math.hypot(p.x-act.p.x,p.y-ac
  if(!act.mv)return;
  if(t=='box'){act.box=[act.q.cx,act.q.cy,q.cx,q.cy];const[l,r]=[act.q.cx,q.cx].sort((m,n)=>m-n),[u,d]=[act.q.cy,q.cy].sort((m,n)=>m-n);ns=new Set(seen().filter(o=>{const y=(TOP-o.n)*Z.rh;return o.s*Z.cw<r&&end(o)*Z.cw>l&&y<d&&y+Z.rh>u}).map(key));return paintR()}
  if(t=='size'){const d=q.s-act.q.s;if(d!==act.d){act.d=d;setArr(pack(act.l.map(o=>act.ks.has(key(o))?{...o,l:clamp(end(o)-o.s+d,1,len()-o.s)}:o)));last=clamp(end(act.o)-act.o.s+d,1,len()-act.o.s);roll()}return}
- if(t=='new'){const o=act.o,v=clamp(q.s-o.s+1,1,len()-o.s);if(q.s!=act.q.s||act.len){act.len=true;o.l=last=v}if(o.n!=q.n){o.n=S.ch[sel].base=q.n;ear(q.n)}setArr(pack([...flat(act.base),o]));return roll()}
- const ds=q.s-act.q.s,dn=q.n-act.q.n;if(ds==act.ds&&dn==act.dn)return;const m=shifted(act.l,act.ks,ds,dn);if(m.dn!==act.rn||ds!=act.ds)ear(act.o.n+m.dn);Object.assign(act,{ds,dn,rn:m.dn});setArr(pack(m.l));if(ns.size||tool=='sel')ns=m.ks;roll()};
+ if(t=='new'){const o=act.o,v=clamp(q.s-o.s+1,1,len()-o.s);if(q.s!=act.q.s||act.len){act.len=true;o.l=last=v}if(o.n!=q.n){o.n=S.ch[sel].base=q.n;ear(q.n)}setArr(pack([...flat(act.base),o]));guide(key(o));return roll()}
+ const ds=q.s-act.q.s,dn=q.n-act.q.n;if(ds==act.ds&&dn==act.dn)return;const m=shifted(act.l,act.ks,ds,dn);if(m.dn!==act.rn||ds!=act.ds)ear(act.o.n+m.dn);Object.assign(act,{ds,dn,rn:m.dn});setArr(pack(m.l));if(ns.size||tool=='sel')ns=m.ks;if(act.nu)guide([...m.ks][0]);roll()};
 const finish=()=>{if(!act)return;if(act.t=='wait')act.make();const{t,mv,o}=act;
  if(!mv&&t=='move'&&tool!='hand'){const k=key(o);if(tool=='draw'){setArr(pack(list().filter(x=>key(x)!=k)));ns.delete(k)}else ns.has(k)?ns.delete(k):ns.add(k)}
  if(!mv&&t=='box')ns.clear();
- act=null;commit()};
-const cancel=()=>{if(act){setArr(act.base);S.ch[sel].base=act.b0;ns=new Set(act.keep);act=null;paint()}};
+ unguide();act=null;commit()};
+const cancel=()=>{if(act){guide(null);setArr(act.base);S.ch[sel].base=act.b0;ns=new Set(act.keep);act=null;paint()}};
 
 /* Un dedo edita; dos dedos desplazan y hacen zoom: separarlos a lo ancho cambia el ancho, a lo alto el alto */
 const F=new Map();let pin=null,pend=null,pt=0,busy=false;
