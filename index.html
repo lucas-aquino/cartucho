@@ -85,9 +85,9 @@ input:disabled{opacity:.35}input[type=range]{accent-color:#ff8597;height:32px;wi
 #pr[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .rt{display:flex;gap:5px;padding:6px}.rt select{padding:0 5px;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}#rI{flex:1 1 60px;min-width:0;max-width:220px}#rP{flex:none;width:36px;padding:0;text-align:center;text-align-last:center}#rPlay{margin-left:auto;background:var(--gold);color:#2b1216;border-color:var(--gold)}
 #pr .ic{flex:none;font-weight:650;font-size:15px}.ic.fl svg{fill:currentColor;stroke:none}
-.rg{display:grid;grid-template:minmax(0,1fr) 24px/minmax(0,1fr) 24px}#prc{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;outline-offset:-3px}
-#sbh,#sbv{touch-action:none;cursor:pointer;background:var(--shell);padding:6px 0}#sbv{padding:0 6px;position:relative}#sbh i,#sbv i{display:block;border-radius:6px;background:#ff8597}#sbh i{height:12px}#sbv i{position:absolute;left:6px;right:6px}#pr .full i{background:var(--line)}
-.rb{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:6px 4px;padding-bottom:max(6px,env(safe-area-inset-bottom))}#pr .rb .ic{width:100%}
+.rg{display:grid;grid-template:minmax(0,1fr) 32px/minmax(0,1fr) 32px}#prc{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;outline-offset:-3px}
+#sbh,#sbv{touch-action:none;cursor:pointer;background:var(--shell);padding:8px 0}#sbv{padding:0 8px;position:relative}#sbh i,#sbv i{display:block;border-radius:6px;background:#ff8597}#sbh i{height:16px}#sbv i{position:absolute;left:8px;right:8px}#pr .full i{background:var(--line)}
+.rb{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:6px 4px;padding-bottom:max(6px,env(safe-area-inset-bottom))}#pr .rb .ic{width:100%}@media(min-height:500px){#pr .rb .ic{height:50px}}
 #rmsg{position:absolute;left:50%;top:66px;transform:translateX(-50%);margin:0;background:var(--ink);color:#27141a;padding:8px 14px;border-radius:8px;font-size:15px;pointer-events:none}#rmsg:empty{display:none}
 @media(min-width:640px){.rb{grid-template-columns:repeat(16,minmax(0,60px));justify-content:center}}
 .hint{font-size:14px;margin:0 0 8px;padding-left:18px;max-width:80ch}.hint li{margin-bottom:6px}
@@ -375,11 +375,11 @@ G.onpointerup=G.onpointercancel=()=>{if(!grab)return;grab=null;commit();if(!play
 $('name').oninput=e=>{S.ch[sel].name=e.target.value||'Canal';paint()};$('name').onchange=commit;
 const fit=()=>{const a=S.pats[cur].d[sel].filter(Boolean).map(x=>x[0]);lo=clamp(Math.floor((a.length?Math.min(...a):S.ch[sel].base)/12)*12,24,84)};
 /* ---------- Piano roll a pantalla completa ---------- */
-const C=$('roll'),D=$('pr'),V=$('prc'),KW=46,RUL=32,LOW=24,TOP=107;
+const C=$('roll'),D=$('pr'),V=$('prc'),KW=46,RUL=38,LOW=24,TOP=107;
 const size=c=>{const d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!=Math.round(w*d)||c.height!=Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);return[x,w,h]};
 const len=()=>S.pats[cur].len,arr=()=>S.pats[cur].d[sel];
 // Z: ancho de paso, alto de fila y desplazamiento. ns: notas seleccionadas (por clave). ins: paso donde está la barra de tiempo
-const Z={cw:0,rh:24,x:0,y:0};
+const Z={cw:0,rh:30,x:0,y:0};
 let tool='draw',ns=new Set(),ins=0,nclip=null,act=null,last=1,pushed=false;
 const key=o=>o.s*128+o.n,end=o=>Math.min(o.s+o.l,len()),list=()=>flat(arr()),seen=()=>list().filter(o=>o.s<len());
 const picked=()=>seen().filter(o=>ns.has(key(o)));
@@ -426,7 +426,7 @@ const BH=$('sbh'),BV=$('sbv');
 const bars=()=>{const{w,h}=area(),cw=len()*Z.cw,ch=(TOP-LOW+1)*Z.rh;for(const[b,see,all,off,d,m]of[[BH,w,cw,Z.x,'width','marginLeft'],[BV,h,ch,Z.y,'height','top']]){const f=Math.min(1,see/all),k=Math.max(.12,f),p=f>=.999?0:off/(all-see);b.classList.toggle('full',f>=.999);b.firstChild.style[d]=k*100+'%';b.firstChild.style[m]=p*(1-k)*100+'%';b.ariaValueNow=Math.round(p*100)}};
 for(const[b,ax,vert]of[[BH,'x',false],[BV,'y',true]]){let g=null;
  const over=()=>vert?(TOP-LOW+1)*Z.rh-area().h:len()*Z.cw-area().w,pos=e=>vert?e.clientY:e.clientX;
- b.onpointerdown=e=>{if(e.button||over()<1)return;const B=b.getBoundingClientRect(),t=b.firstChild.getBoundingClientRect(),a0=vert?B.top:B.left,T=vert?t.height:t.width,t0=vert?t.top:t.left,room=(vert?B.height:B.width)-T;if(pos(e)<t0||pos(e)>t0+T)Z[ax]=(pos(e)-a0-T/2)/room*over();bound();g={p:pos(e),z:Z[ax],room};b.setPointerCapture(e.pointerId);roll()};
+ b.onpointerdown=e=>{if(e.button||over()<1)return;const B=b.getBoundingClientRect(),t=b.firstChild.getBoundingClientRect(),a0=vert?B.top:B.left,T=vert?t.height:t.width,t0=vert?t.top:t.left,room=(vert?B.height:B.width)-T;if(pos(e)<t0-16||pos(e)>t0+T+16)Z[ax]=(pos(e)-a0-T/2)/room*over();bound();g={p:pos(e),z:Z[ax],room};b.setPointerCapture(e.pointerId);roll()};
  b.onpointermove=e=>{if(g){Z[ax]=g.z+(pos(e)-g.p)/g.room*over();roll()}};
  b.onpointerup=b.onpointercancel=()=>{g=null}}
 
@@ -436,30 +436,39 @@ const setArr=a=>{S.pats[cur].d[sel]=a};
 const at=p=>({s:clamp(Math.floor((p.x-KW+Z.x)/Z.cw),0,len()-1),n:clamp(TOP-Math.floor((p.y-RUL+Z.y)/Z.rh),LOW,TOP),cx:p.x-KW+Z.x,cy:p.y-RUL+Z.y});
 // Mueve notas de una lista; si caen sobre una igual, la reemplazan
 const shifted=(l,ks,ds,dn)=>{const g=l.filter(o=>ks.has(key(o))),S1=g.map(o=>o.s),N=g.map(o=>o.n);ds=clamp(ds,-Math.min(...S1),len()-1-Math.max(...S1));dn=clamp(dn,LOW-Math.min(...N),TOP-Math.max(...N));const m=g.map(o=>({...o,s:o.s+ds,n:o.n+dn}));return{l:[...l.filter(o=>!ks.has(key(o))),...m],ks:new Set(m.map(key)),dn}};
+// Con el dedo, el área que responde es más grande que la nota: un poco arriba, abajo y a los lados.
+// out: se tocó al costado; si se arrastra vale como tocar la nota, si es solo un toque vale el lugar exacto
+let fat=false;
+const near=q=>{const k=fat?1:.35,up=Math.min(Math.max(0,(48-Z.rh)/2),Z.rh*.45)*k,rt=tool=='sel'?0:24*k,lf=tool=='sel'?0:14*k;let hit=null,m=1e9;
+ for(const o of seen()){const x0=o.s*Z.cw,x1=end(o)*Z.cw,y0=(TOP-o.n)*Z.rh,l=x0-q.cx,g=q.cx-x1,dy=Math.max(0,y0-q.cy,q.cy-y0-Z.rh);if(l>lf||g>rt||dy>up)continue;const dx=Math.max(0,l,g);if(dx+dy<m){m=dx+dy;hit={o,out:dx>0}}}return hit};
+// Pasos o tonos recorridos: hay que mover el dedo a propósito para que cuente
+const went=(d,u)=>Math.abs(d)<Math.max(u*.5,fat?14:0)?0:Math.round(d/u);
 const begin=p=>{guide(null);const l=list(),q=at(p),{h:gh,vl}=area();act={base:JSON.parse(JSON.stringify(arr())),b0:S.ch[sel].base,keep:[...ns],p,q,l};
  if(vl&&p.y>=RUL+gh){act.t='vel';return drag(p)}
- if(p.y<RUL){act.t='rule';return drag(p)}
+ if(p.y<RUL||fat&&p.y<RUL+14&&Math.abs(q.cx-head()*Z.cw)<24){act.t='rule';return drag(p)}
  if(p.x<KW){act.t='key';act.key=q.n;ear(q.n);return roll()}
- const o=l.find(o=>o.s<len()&&o.n==q.n&&o.s<=q.s&&q.s<end(o));
  const add=n=>{l.push(n);setArr(pack(l));act.l=list();act.o=n;S.ch[sel].base=n.n;ear(n.n);act.nu=true;guide(key(n))};
- if(o){const W=(end(o)-o.s)*Z.cw,e=end(o)*Z.cw-q.cx;act.o=o;act.ds=act.dn=0;if(tool=='hand'&&!ns.has(key(o)))ns=new Set([key(o)]);act.ks=ns.has(key(o))?new Set(picked().map(key)):new Set([key(o)]);act.t=tool!='sel'&&e<Math.min(16,W*.35)?'size':'move';if(act.t=='size')guide(key(o));ear(o.n,o.v)}
- else if(tool=='draw'){ns.clear();act.t='new';add({s:q.s,n:q.n,v:1,l:Math.min(last,len()-q.s)})}
- // La manito, en un lugar vacío: un toque crea una nota de 4 pasos; mantener presionado abre el recuadro de selección
- else if(tool=='hand'){act.t='wait';act.make=()=>{act.t='move';act.ds=act.dn=0;add({s:q.s,n:q.n,v:1,l:Math.min(4,len()-q.s)});ns=new Set([key(act.o)]);act.ks=new Set(ns)};
+ // La manito crea notas de 4 pasos y las deja elegidas; el lápiz repite el último largo
+ act.make=()=>{act.out=false;if(tool=='draw'){ns.clear();act.t='new';add({s:q.s,n:q.n,v:1,l:Math.min(last,len()-q.s)})}else{act.t='move';act.ds=act.dn=0;add({s:q.s,n:q.n,v:1,l:Math.min(4,len()-q.s)});ns=new Set([key(act.o)]);act.ks=new Set(ns)}};
+ const g=near(q),o=g&&g.o;
+ if(o){const W=(end(o)-o.s)*Z.cw,e=end(o)*Z.cw-q.cx;act.o=o;act.out=g.out;act.ds=act.dn=0;if(tool=='hand'&&!ns.has(key(o)))ns=new Set([key(o)]);act.ks=ns.has(key(o))?new Set(picked().map(key)):new Set([key(o)]);act.t=tool!='sel'&&e<Math.min(26,W*.42)?'size':'move';if(act.t=='size')guide(key(o));if(!g.out)ear(o.n,o.v)}
+ else if(tool=='draw')act.make();
+ // La manito, en un lugar vacío: un toque crea; mantener presionado abre el recuadro de selección
+ else if(tool=='hand'){act.t='wait';
   const me=act;setTimeout(()=>{if(act!==me||me.t!='wait')return;me.t='box';me.mv=false;ns.clear();me.box=[q.cx-16,q.cy-16,q.cx+16,q.cy+16];try{navigator.vibrate?.(15)}catch(e){}paintR()},320)}
  else act.t='box';
  paint()};
-const drag=p=>{if(!act)return;if(act.t=='wait'){if(Math.hypot(p.x-act.p.x,p.y-act.p.y)<10)return;act.make()}const q=at(p),t=act.t;if(Math.hypot(p.x-act.p.x,p.y-act.p.y)>6)act.mv=true;
- if(t=='vel'){const{h:gh,vl}=area(),v=clamp(1-(p.y-RUL-gh-6)/(vl-6),.05,1),l=list(),h=l.filter(o=>o.s==q.s),g=h.filter(o=>ns.has(key(o)));(g.length?g:h).forEach(o=>o.v=v);setArr(pack(l));return roll()}
+const drag=p=>{if(!act)return;if(act.t=='wait'){if(Math.hypot(p.x-act.p.x,p.y-act.p.y)<(fat?12:5))return;act.make()}const q=at(p),t=act.t;if(Math.hypot(p.x-act.p.x,p.y-act.p.y)>(fat?10:4))act.mv=true;
+ if(t=='vel'){const{h:gh,vl}=area(),v=clamp(1-(p.y-RUL-gh-6)/(vl-6),.05,1),l=list(),far=s=>Math.abs((s+.5)*Z.cw-q.cx),c=[...new Set(seen().map(o=>o.s))].sort((a,b)=>far(a)-far(b))[0],h=c>=0&&far(c)<=Math.max(Z.cw*.5,fat?30:0)?l.filter(o=>o.s==c):[],g=h.filter(o=>ns.has(key(o)));(g.length?g:h).forEach(o=>o.v=v);setArr(pack(l));return roll()}
  if(t=='rule'){const s=clamp(Math.round(q.cx/Z.cw),0,len()-1);if(s!=ins||!act.sk){act.sk=true;ins=s;seek(s)}return roll()}
  if(t=='key'){if(q.n!=act.key){act.key=q.n;ear(q.n);roll()}return}
  if(!act.mv)return;
  if(t=='box'){act.box=[act.q.cx,act.q.cy,q.cx,q.cy];const[l,r]=[act.q.cx,q.cx].sort((m,n)=>m-n),[u,d]=[act.q.cy,q.cy].sort((m,n)=>m-n);ns=new Set(seen().filter(o=>{const y=(TOP-o.n)*Z.rh;return o.s*Z.cw<r&&end(o)*Z.cw>l&&y<d&&y+Z.rh>u}).map(key));return paintR()}
- if(t=='size'){const d=q.s-act.q.s;if(d!==act.d){act.d=d;setArr(pack(act.l.map(o=>act.ks.has(key(o))?{...o,l:clamp(end(o)-o.s+d,1,len()-o.s)}:o)));last=clamp(end(act.o)-act.o.s+d,1,len()-act.o.s);roll()}return}
- if(t=='new'){const o=act.o,v=clamp(q.s-o.s+1,1,len()-o.s);if(q.s!=act.q.s||act.len){act.len=true;o.l=last=v}if(o.n!=q.n){o.n=S.ch[sel].base=q.n;ear(q.n)}setArr(pack([...flat(act.base),o]));guide(key(o));return roll()}
- const ds=q.s-act.q.s,dn=q.n-act.q.n;if(ds==act.ds&&dn==act.dn)return;const m=shifted(act.l,act.ks,ds,dn);if(m.dn!==act.rn||ds!=act.ds)ear(act.o.n+m.dn);Object.assign(act,{ds,dn,rn:m.dn});setArr(pack(m.l));if(ns.size||tool=='sel')ns=m.ks;if(act.nu)guide([...m.ks][0]);roll()};
-const finish=()=>{if(!act)return;if(act.t=='wait')act.make();const{t,mv,o}=act;
- if(!mv&&t=='move'&&tool!='hand'){const k=key(o);if(tool=='draw'){setArr(pack(list().filter(x=>key(x)!=k)));ns.delete(k)}else ns.has(k)?ns.delete(k):ns.add(k)}
+ if(t=='size'){const d=went(q.cx-act.q.cx,Z.cw);if(d!==act.d){act.d=d;setArr(pack(act.l.map(o=>act.ks.has(key(o))?{...o,l:clamp(end(o)-o.s+d,1,len()-o.s)}:o)));last=clamp(end(act.o)-act.o.s+d,1,len()-act.o.s);roll()}return}
+ if(t=='new'){const o=act.o,v=clamp(q.s-o.s+1,1,len()-o.s),n=clamp(act.q.n-went(q.cy-act.q.cy,Z.rh),LOW,TOP);if(went(q.cx-act.q.cx,Z.cw)||act.len){act.len=true;o.l=last=v}if(o.n!=n){o.n=S.ch[sel].base=n;ear(n)}setArr(pack([...flat(act.base),o]));guide(key(o));return roll()}
+ const ds=went(q.cx-act.q.cx,Z.cw),dn=-went(q.cy-act.q.cy,Z.rh);if(ds==act.ds&&dn==act.dn)return;const m=shifted(act.l,act.ks,ds,dn);if(m.dn!==act.rn||ds!=act.ds)ear(act.o.n+m.dn);Object.assign(act,{ds,dn,rn:m.dn});setArr(pack(m.l));if(ns.size||tool=='sel')ns=m.ks;if(act.nu)guide([...m.ks][0]);roll()};
+const finish=()=>{if(!act)return;if(act.t=='wait'||act.out&&!act.mv)act.make();const{t,mv,o,nu}=act;
+ if(!mv&&!nu&&(t=='move'||t=='size')&&tool!='hand'){const k=key(o);if(tool=='draw'){setArr(pack(list().filter(x=>key(x)!=k)));ns.delete(k)}else ns.has(k)?ns.delete(k):ns.add(k)}
  if(!mv&&t=='box')ns.clear();
  unguide();act=null;commit()};
 const cancel=()=>{if(act){guide(null);setArr(act.base);S.ch[sel].base=act.b0;ns=new Set(act.keep);act=null;paint()}};
@@ -468,12 +477,12 @@ const cancel=()=>{if(act){guide(null);setArr(act.base);S.ch[sel].base=act.b0;ns=
 const F=new Map();let pin=null,pend=null,pt=0,busy=false;
 const xy=e=>{const b=V.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}};
 const pinch=()=>{const[a,b]=[...F.values()];return{dx:Math.abs(a.x-b.x),dy:Math.abs(a.y-b.y),mx:(a.x+b.x)/2-KW,my:(a.y+b.y)/2-RUL}};
-V.onpointerdown=e=>{if(e.button)return;e.preventDefault();F.set(e.pointerId,xy(e));V.setPointerCapture(e.pointerId);
+V.onpointerdown=e=>{if(e.button)return;fat=e.pointerType!='mouse';e.preventDefault();F.set(e.pointerId,xy(e));V.setPointerCapture(e.pointerId);
  if(F.size==2){clearTimeout(pt);pend=null;cancel();busy=true;pin={...pinch(),z:{...Z}};return}
  if(F.size>2||busy)return;const p=xy(e);if(e.pointerType=='touch'){pend=p;pt=setTimeout(()=>{if(pend){const q=pend;pend=null;begin(q)}},90)}else begin(p)};
 V.onpointermove=e=>{if(!F.has(e.pointerId))return;const p=xy(e);F.set(e.pointerId,p);
  if(pin&&F.size>=2){const n=pinch(),z=pin.z,L=len(),{w,h}=area();Z.cw=pin.dx>44?z.cw*Math.max(.1,n.dx/pin.dx):z.cw;Z.rh=pin.dy>44?z.rh*Math.max(.1,n.dy/pin.dy):z.rh;const c=Z.cw,r=Z.rh;bound();Z.x=(z.x+pin.mx)/z.cw*Z.cw-n.mx;Z.y=(z.y+pin.my)/z.rh*Z.rh-n.my;return roll()}
- if(busy)return;if(pend){if(Math.hypot(p.x-pend.x,p.y-pend.y)<8)return;clearTimeout(pt);const q=pend;pend=null;begin(q)}drag(p)};
+ if(busy)return;if(pend){if(Math.hypot(p.x-pend.x,p.y-pend.y)<10)return;clearTimeout(pt);const q=pend;pend=null;begin(q)}drag(p)};
 const lift=(e,ok)=>{if(!F.delete(e.pointerId))return;if(pin&&F.size<2)pin=null;if(busy){if(!F.size)busy=false;return}clearTimeout(pt);if(pend){const q=pend;pend=null;if(ok)begin(q)}ok?finish():cancel()};
 V.onpointerup=e=>lift(e,true);V.onpointercancel=e=>lift(e,false);
 // Sin esto, tras un arrastre rápido el navegador se traga el siguiente toque a un botón
