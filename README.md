@@ -19,7 +19,7 @@ Al abrirlo aparece una canción de ejemplo: pulsa el botón dorado o la barra es
 - **7 ondas:** pulso de 12 %, pulso de 25 %, cuadrada, triangular, sierra, ruido y metálica.
 - **ADSR visual:** arrastra los puntos del gráfico para dar forma al sonido.
 - **Mixer:** volumen, paneo, silencio, solo y medidor por canal, más un master.
-- **Piano roll a pantalla completa**, pensado para usarlo con los dedos: notas con duración e intensidad, selección múltiple, cortar, copiar, pegar y mover, y zoom horizontal y vertical por separado.
+- **Piano roll a pantalla completa**, pensado para usarlo con los dedos: acordes, notas con duración e intensidad, selección múltiple, cortar, copiar, pegar, mover y dividir, y zoom horizontal y vertical por separado.
 - **Canción:** encadena patrones en el orden que quieras.
 - **Exportar:** guarda la canción en WAV, o copia el proyecto como texto para abrirlo en otro equipo.
 - **Visualizador:** seis vistas; tócalo para cambiar.
@@ -39,6 +39,7 @@ El proyecto se guarda solo en el navegador donde lo usas.
 | Cambiar la nota de un paso | Flechas arriba y abajo, con el paso enfocado |
 | Piano roll: desplazar y hacer zoom | Dos dedos; con mouse, rueda, Ctrl + rueda (ancho) y Alt + rueda (alto) |
 | Piano roll: cortar, copiar, pegar, elegir todo | Botones, o Ctrl + X, C, V, A |
+| Piano roll: dividir notas en la barra de tiempo | Botón, o K |
 | Piano roll: mover notas | Arrastrar, botones o flechas |
 | Escuchar un instrumento solo | Clic en su nombre cuando ya está elegido |
 
