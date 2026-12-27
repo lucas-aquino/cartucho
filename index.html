@@ -171,7 +171,7 @@ main,header{padding-inline:8px}section{padding:12px 8px}
 </section>
 <section><div class="bar"><button id="wav" hidden>Exportar WAV</button><button id="cp">Copiar proyecto</button></div>
 <details><summary>Abrir proyecto</summary><textarea id="txt" aria-label="Texto del proyecto"></textarea><button id="open">Abrir</button></details>
-<details><summary>Ayuda</summary><ul class="hint"><li><b>Rack:</b> clic en un instrumento para elegirlo, otro clic para escucharlo solo. Clic derecho borra un paso.</li><li><b>Piano roll:</b> con el lápiz, un toque pone o quita una nota; arrástrala para moverla, o del borde derecho para alargarla. La manito crea notas de un compás y elige las que tocas. Dos dedos desplazan y hacen zoom: a lo ancho o a lo alto. La barra verde se arrastra desde los números: ahí empieza a sonar, se pega y se dividen las notas.</li><li><b>ADSR:</b> arrastra los puntos. Con sostenido en 0 suena un golpe, sin liberación.</li><li><b>Teclado:</b> espacio toca o para; Z a M y Q a U tocan el instrumento elegido.</li></ul></details></section>
+<details><summary>Ayuda</summary><ul class="hint"><li><b>Rack:</b> clic en un instrumento para elegirlo, otro clic para escucharlo solo. Clic derecho borra un paso.</li><li><b>Piano roll:</b> con el lápiz, un toque pone o quita una nota; arrástrala para moverla, o del borde derecho para alargarla. La manito crea notas de 4 pasos y elige las que tocas; si mantienes presionado un lugar vacío, seleccionas varias. Dos dedos desplazan y hacen zoom: a lo ancho o a lo alto. La barra verde se arrastra desde los números: ahí empieza a sonar, se pega y se dividen las notas.</li><li><b>ADSR:</b> arrastra los puntos. Con sostenido en 0 suena un golpe, sin liberación.</li><li><b>Teclado:</b> espacio toca o para; Z a M y Q a U tocan el instrumento elegido.</li></ul></details></section>
 <p id="msg" role="status"></p>
 </main>
 <dialog id="pr" aria-label="Piano roll">
@@ -436,11 +436,12 @@ const begin=p=>{const l=list(),q=at(p),{h:gh,vl}=area();act={base:JSON.parse(JSO
  const add=n=>{l.push(n);setArr(pack(l));act.l=list();act.o=n;S.ch[sel].base=n.n;ear(n.n)};
  if(o){const W=(end(o)-o.s)*Z.cw,e=end(o)*Z.cw-q.cx;act.o=o;act.ds=act.dn=0;if(tool=='hand'&&!ns.has(key(o)))ns=new Set([key(o)]);act.ks=ns.has(key(o))?new Set(picked().map(key)):new Set([key(o)]);act.t=tool!='sel'&&e<Math.min(16,W*.35)?'size':'move';ear(o.n,o.v)}
  else if(tool=='draw'){ns.clear();act.t='new';add({s:q.s,n:q.n,v:1,l:Math.min(last,len()-q.s)})}
- // La manito crea una nota de un compás (16 pasos, o lo que quede del patrón) y la deja elegida para moverla
- else if(tool=='hand'){act.t='move';act.ds=act.dn=0;add({s:q.s,n:q.n,v:1,l:Math.min(16,len()-q.s)});ns=new Set([key(act.o)]);act.ks=new Set(ns)}
+ // La manito, en un lugar vacío: un toque crea una nota de 4 pasos; mantener presionado abre el recuadro de selección
+ else if(tool=='hand'){act.t='wait';act.make=()=>{act.t='move';act.ds=act.dn=0;add({s:q.s,n:q.n,v:1,l:Math.min(4,len()-q.s)});ns=new Set([key(act.o)]);act.ks=new Set(ns)};
+  const me=act;setTimeout(()=>{if(act!==me||me.t!='wait')return;me.t='box';me.mv=false;ns.clear();me.box=[q.cx-16,q.cy-16,q.cx+16,q.cy+16];try{navigator.vibrate?.(15)}catch(e){}paintR()},320)}
  else act.t='box';
  paint()};
-const drag=p=>{if(!act)return;const q=at(p),t=act.t;if(Math.hypot(p.x-act.p.x,p.y-act.p.y)>6)act.mv=true;
+const drag=p=>{if(!act)return;if(act.t=='wait'){if(Math.hypot(p.x-act.p.x,p.y-act.p.y)<10)return;act.make()}const q=at(p),t=act.t;if(Math.hypot(p.x-act.p.x,p.y-act.p.y)>6)act.mv=true;
  if(t=='vel'){const{h:gh,vl}=area(),v=clamp(1-(p.y-RUL-gh-6)/(vl-6),.05,1),l=list(),h=l.filter(o=>o.s==q.s),g=h.filter(o=>ns.has(key(o)));(g.length?g:h).forEach(o=>o.v=v);setArr(pack(l));return roll()}
  if(t=='rule'){const s=clamp(Math.round(q.cx/Z.cw),0,len()-1);if(s!=ins||!act.sk){act.sk=true;ins=s;seek(s)}return roll()}
  if(t=='key'){if(q.n!=act.key){act.key=q.n;ear(q.n);roll()}return}
@@ -449,7 +450,7 @@ const drag=p=>{if(!act)return;const q=at(p),t=act.t;if(Math.hypot(p.x-act.p.x,p.
  if(t=='size'){const d=q.s-act.q.s;if(d!==act.d){act.d=d;setArr(pack(act.l.map(o=>act.ks.has(key(o))?{...o,l:clamp(end(o)-o.s+d,1,len()-o.s)}:o)));last=clamp(end(act.o)-act.o.s+d,1,len()-act.o.s);roll()}return}
  if(t=='new'){const o=act.o,v=clamp(q.s-o.s+1,1,len()-o.s);if(q.s!=act.q.s||act.len){act.len=true;o.l=last=v}if(o.n!=q.n){o.n=S.ch[sel].base=q.n;ear(q.n)}setArr(pack([...flat(act.base),o]));return roll()}
  const ds=q.s-act.q.s,dn=q.n-act.q.n;if(ds==act.ds&&dn==act.dn)return;const m=shifted(act.l,act.ks,ds,dn);if(m.dn!==act.rn||ds!=act.ds)ear(act.o.n+m.dn);Object.assign(act,{ds,dn,rn:m.dn});setArr(pack(m.l));if(ns.size||tool=='sel')ns=m.ks;roll()};
-const finish=()=>{if(!act)return;const{t,mv,o}=act;
+const finish=()=>{if(!act)return;if(act.t=='wait')act.make();const{t,mv,o}=act;
  if(!mv&&t=='move'&&tool!='hand'){const k=key(o);if(tool=='draw'){setArr(pack(list().filter(x=>key(x)!=k)));ns.delete(k)}else ns.has(k)?ns.delete(k):ns.add(k)}
  if(!mv&&t=='box')ns.clear();
  act=null;commit()};
