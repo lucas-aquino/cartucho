@@ -1,0 +1,21 @@
+# Cambios
+
+## v0.1.0: actualización del piano roll
+
+Todavía sin publicar.
+
+- Piano roll en su propia pantalla completa, pensado para usarlo con los dedos.
+- Zoom horizontal y vertical por separado con dos dedos, y barras de desplazamiento.
+- Acordes: varias notas a la vez en el mismo instrumento.
+- La manito: un toque crea una nota de 4 pasos, y arrastrar mueve notas o selecciona varias.
+- Cortar, copiar, pegar, borrar, mover y dividir notas.
+- Barra de tiempo que se arrastra: marca dónde se empieza a tocar, se pega y se divide.
+- Líneas que muestran en qué paso empieza y termina la nota al crearla o alargarla.
+- Zonas de toque más grandes.
+- Los proyectos de la versión anterior se abren sin hacer nada.
+
+## v0.0.1: primera versión
+
+- Channel rack de 16 o 32 pasos, 8 patrones y modo canción.
+- Tres osciladores por canal, cada uno con su propia configuración.
+- Mixer, visualizador, demos y exportación a WAV.

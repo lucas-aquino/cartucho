@@ -58,6 +58,7 @@ Todo se sintetiza en vivo con la Web Audio API, sin samples:
 
 - `index.html`: la aplicación completa, en HTML, CSS y JavaScript sin dependencias. Solo las tipografías se cargan de Google Fonts; sin conexión se usan las del sistema.
 - `index-granate.html`: copia de una versión anterior con el diseño granate original.
+- `CHANGELOG.md`: qué cambió en cada versión.
 
 ## Licencia
 
