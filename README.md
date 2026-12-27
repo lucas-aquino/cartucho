@@ -2,11 +2,13 @@
 
 Secuenciador de 8 bits para el navegador. Armas ritmos en un channel rack, diseñas tus propios sonidos y encadenas patrones hasta tener una canción, todo con el timbre de las consolas clásicas.
 
+**[Abrir Cartucho](https://lucas-aquino.github.io/cartucho/)**
+
 ![Cartucho con la demo Aventura sonando](docs/cartucho.png)
 
 ## Cómo usarlo
 
-Descarga el repositorio y abre `index.html` en tu navegador. No hay nada que instalar ni compilar.
+Entra en [lucas-aquino.github.io/cartucho](https://lucas-aquino.github.io/cartucho/). También puedes descargar el repositorio y abrir `index.html` en tu navegador: no hay nada que instalar ni compilar.
 
 Al abrirlo aparece una canción de ejemplo: pulsa el botón dorado o la barra espaciadora para escucharla.
 
