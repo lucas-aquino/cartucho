@@ -1,5 +1,10 @@
 # Cambios
 
+## En desarrollo
+
+- Contador de beats y tiempo en la barra; al tocarlo suena el metrónomo.
+- El BPM pasa arriba, junto a los selectores.
+
 ## v0.1.0: actualización del piano roll
 
 Todavía sin publicar.

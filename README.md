@@ -19,6 +19,7 @@ Al abrirlo aparece una canción de ejemplo: pulsa el botón dorado o la barra es
 - **7 ondas:** pulso de 12 %, pulso de 25 %, cuadrada, triangular, sierra, ruido y metálica.
 - **ADSR visual:** arrastra los puntos del gráfico para dar forma al sonido.
 - **Mixer:** volumen, paneo, silencio, solo y medidor por canal, más un master.
+- **Metrónomo** con contador de beats y tiempo.
 - **Piano roll a pantalla completa**, pensado para usarlo con los dedos: acordes, notas con duración e intensidad, selección múltiple, cortar, copiar, pegar, mover y dividir, y zoom horizontal y vertical por separado.
 - **Canción:** encadena patrones en el orden que quieras.
 - **Exportar:** guarda la canción en WAV, o copia el proyecto como texto para abrirlo en otro equipo.
