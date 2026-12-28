@@ -18,6 +18,7 @@ mirar() {
 }
 # Toca el centro de lo que tenga ese texto
 tocar() {
+  grep -qE "<node[^>]*$1" v.xml || fallo "no se ve $1"
   read -r a b c d < <(grep -oE "<node[^>]*$1[^>]*>" v.xml | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
   adb shell input tap $(((a + c) / 2)) $(((b + d) / 2))
   sleep 1
@@ -42,7 +43,7 @@ adb shell am force-stop $app
 abrir
 grep -q 'Proyecto 1' v.xml || fallo 'no guardó el proyecto'
 
-tocar 'Abrir la demo Aventura'
+tocar 'content-desc="Aventura"'
 mirar >/dev/null
 tocar 'content-desc="Tocar'
 sleep 4
@@ -52,7 +53,7 @@ sleep 2
 mirar; echo ---
 grep -q 'No se pudo' v.xml && fallo 'no abre el audio'
 
-tocar 'Configuración'
+tocar 'content-desc="Configuración"'
 mirar >/dev/null
 for _ in 1 2 3 4 5; do tocar 'medir el retraso'; done
 sleep 1
