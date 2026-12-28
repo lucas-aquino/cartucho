@@ -38,7 +38,8 @@ class Motor {
       _parar = l.lookupFunction<_SoloC, _SoloD>('cartucho_parar'),
       _cerrar = l.lookupFunction<_SoloC, _SoloD>('cartucho_cerrar'),
       _preparar = l.lookupFunction<_PrepararC, _PrepararD>('cartucho_preparar'),
-      _error = l.lookupFunction<_ErrorC, _ErrorC>('cartucho_error'),
+      _error = l.lookupFunction<_TextoC, _TextoC>('cartucho_error'),
+      _texto = l.lookupFunction<_TextoC, _TextoC>('cartucho_texto'),
       _leer = l.lookupFunction<_EstadoC, _EstadoD>('cartucho_estado', isLeaf: true),
       _c = l.lookupFunction<_NuevoC, _NuevoC>('cartucho_nuevo')();
 
@@ -50,7 +51,7 @@ class Motor {
   final _ProbarD _probar;
   final _SoloD _parar, _cerrar;
   final _PrepararD _preparar;
-  final _ErrorC _error;
+  final _TextoC _error, _texto;
   final _EstadoD _leer;
   final Pointer<Void> _c;
   final _estado = calloc<Estado>();
@@ -79,6 +80,12 @@ class Motor {
       (pats['nuevos'] as Json).forEach((i, x) => patrones[int.parse(i)] = x);
     }
     return respuesta;
+  }
+
+  /// El proyecto como se guarda.
+  String get texto {
+    final p = _texto(_c, _largo);
+    return utf8.decode(p.asTypedList(_largo.value));
   }
 
   /// Abre la salida de audio. Devuelve si se pudo.
@@ -122,6 +129,6 @@ typedef _SoloC = Void Function(_P);
 typedef _SoloD = void Function(_P);
 typedef _PrepararC = Uint32 Function(_P);
 typedef _PrepararD = int Function(_P);
-typedef _ErrorC = Pointer<Uint8> Function(_P, Pointer<Size>);
+typedef _TextoC = Pointer<Uint8> Function(_P, Pointer<Size>);
 typedef _EstadoC = Void Function(_P, Pointer<Estado>);
 typedef _EstadoD = void Function(_P, Pointer<Estado>);

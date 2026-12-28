@@ -1,11 +1,13 @@
 # App de Cartucho
 
-Por ahora, una prueba en Flutter para Android y Windows: tocar, un rack simple y medir cuánto tarda en salir el sonido. Las reglas y el sonido son los de `../motor`; esta app solo dibuja y manda órdenes.
+La app para Android y Windows, en Flutter. Las reglas y el sonido son los de `../motor`; esta app solo dibuja, manda órdenes y guarda los proyectos en el equipo. Por ahora tiene Inicio, un rack simple, exportar el proyecto y la configuración básica.
 
 - `lib/motor.dart`: habla con el motor (`../motor/nativo`).
-- `lib/main.dart`: la pantalla.
+- `lib/estudio.dart`: lo que comparten las pantallas: el proyecto abierto, lo que suena y el guardado solo.
+- `lib/almacen.dart`: los archivos de los proyectos. Son iguales a los que exporta la web.
+- `lib/pantallas/`: una por archivo.
 
-GitHub compila el APK y el programa de Windows en cada cambio (`.github/workflows/prueba-app.yml`). Para probarla en Linux:
+Para probarla en Linux:
 
 ```sh
 (cd ../motor && cargo build --release -p cartucho-nativo)
@@ -13,4 +15,8 @@ flutter test
 flutter run -d linux
 ```
 
-El retraso que muestra va desde que la app recibe el toque hasta que, según el sistema, el sonido sale del equipo. No incluye lo que tarda la pantalla táctil ni unos auriculares Bluetooth.
+GitHub compila el APK y el programa de Windows en cada cambio, y prueba la app en un Android emulado (`.github/workflows/app.yml`).
+
+## Firma
+
+Android solo actualiza una app si la versión nueva tiene la misma firma. GitHub la toma del secreto `FIRMA`, con la forma `clave:archivo`, donde `archivo` es un almacén PKCS12 en base64 con la clave de alias `cartucho`. Sin ese secreto, el APK sale con una firma de pruebas distinta cada vez.

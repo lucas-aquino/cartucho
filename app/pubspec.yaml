@@ -1,5 +1,5 @@
 name: cartucho
-description: "Cartucho para Android y escritorio. Por ahora, una prueba."
+description: "Cartucho para Android y escritorio. Secuenciador de 8 bits."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -8,9 +8,12 @@ environment:
 
 dependencies:
   ffi: ^2.2.0
+  file_picker: ^13.6.3
   flutter:
     sdk: flutter
+  flutter_svg: ^2.6.0
   material_ui: ^1.1.0
+  path_provider: ^2.1.7
 
 dev_dependencies:
   flutter_test:
@@ -19,3 +22,12 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - recursos/logo.svg
+    - fuentes/OFL.txt
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: fuentes/Geist-Regular.ttf
+        - asset: fuentes/Geist-SemiBold.ttf
+          weight: 600

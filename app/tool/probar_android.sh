@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# Instala la app en el Android conectado y comprueba que abra el audio, mida el retraso y toque.
+# Instala la app en el Android conectado y comprueba que guarde, toque y mida el retraso.
 set -eu
 app=io.github.lucasaquino.cartucho
 adb install -r app/build/app/outputs/flutter-apk/app-release.apk
 adb logcat -c
-adb shell am start -W -n $app/.MainActivity
-sleep 8
 
 mirar() {
   rm -f v.xml
@@ -20,6 +18,7 @@ mirar() {
 }
 # Toca el centro de lo que tenga ese texto
 tocar() {
+  grep -qE "<node[^>]*$1" v.xml || fallo "no se ve $1"
   read -r a b c d < <(grep -oE "<node[^>]*$1[^>]*>" v.xml | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
   adb shell input tap $(((a + c) / 2)) $(((b + d) / 2))
   sleep 1
@@ -30,22 +29,34 @@ fallo() {
   exit 1
 }
 
-mirar; echo ---
-for _ in 1 2 3 4 5; do tocar 'medir el retraso'; done
-mirar; echo ---
-grep -q 'No se pudo' v.xml && fallo 'no abre el audio'
-grep -qE '[1-9][0-9]* Hz' v.xml || fallo 'no hay salida'
-grep -qE 'Mediana de [1-9]' v.xml || fallo 'no mide'
-tocar 'Tocar"'
-sleep 4
-adb shell dumpsys media.audio_flinger > audio.txt
-grep -iE 'mmap|underrun|signal power|standby:' audio.txt | head -30 || true
-# Mientras suena la pantalla no queda quieta y no se puede leer: se para con el mismo botón
-tocar 'Tocar"'
+abrir() {
+  adb shell am start -W -n $app/.MainActivity
+  sleep 8
+  mirar; echo ---
+}
+
+abrir
+tocar 'Proyecto nuevo'
 sleep 1
-tocar 'medir el retraso'
+# Se cierra a la fuerza: el proyecto tiene que seguir ahí
+adb shell am force-stop $app
+abrir
+grep -q 'Proyecto 1' v.xml || fallo 'no guardó el proyecto'
+
+tocar 'content-desc="Aventura"'
+mirar >/dev/null
+tocar 'content-desc="Tocar'
+sleep 4
+# Mientras suena la pantalla no queda quieta y no se puede leer: se para con el mismo botón
+tocar 'content-desc="Tocar'
 sleep 2
 mirar; echo ---
-grep -q 'No se pudo' v.xml && fallo 'se perdió el audio al tocar'
-grep -q 'Mediana de 6' v.xml || fallo 'dejó de medir'
+grep -q 'No se pudo' v.xml && fallo 'no abre el audio'
+
+tocar 'content-desc="Configuración"'
+mirar >/dev/null
+for _ in 1 2 3 4 5; do tocar 'medir el retraso'; done
+sleep 1
+mirar; echo ---
+grep -q 'Mediana de 5' v.xml || fallo 'no mide'
 adb shell pidof $app || fallo 'se cerró'

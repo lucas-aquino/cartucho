@@ -49,3 +49,7 @@ app.*.map.json
 
 # El motor compilado
 /android/app/src/main/jniLibs/
+# La firma nunca va al repositorio
+*.p12
+*.jks
+firma*.txt
