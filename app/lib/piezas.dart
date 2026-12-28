@@ -47,6 +47,10 @@ class Boton extends StatelessWidget {
         button: true,
         enabled: alTocar != null,
         toggled: marcado,
+        // El globo ya lo dice en voz alta; sin él, se dice acá
+        label: globo ? null : etiqueta,
+        onTap: globo ? null : alTocar,
+        excludeSemantics: !globo,
         child: Opacity(
           opacity: alTocar == null ? .4 : 1,
           child: Material(

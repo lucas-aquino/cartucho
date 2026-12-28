@@ -588,6 +588,8 @@ void main() {
     await t.tap(find.byTooltip('Exportar'));
     await t.pumpAndSettle();
     expect(find.text('320'), findsOneWidget);
+    expect(find.bySemanticsLabel('Exportar archivo'), findsOneWidget);
+    expect(find.bySemanticsLabel('Formato: MP3'), findsOneWidget);
     await t.tap(find.text('WAV'));
     await t.pumpAndSettle();
     await t.tap(find.text('24 bits'));
