@@ -1,0 +1,41 @@
+# Cambios
+
+## v0.1.0 (28 de diciembre de 2026)
+
+- Motor nuevo, hecho en Rust. Se encarga del sonido, las reglas de edición, el deshacer y la exportación a WAV, y reemplaza al anterior.
+- Las melodías se ven en miniatura en el channel rack y en los bloques de la canción. Al tocarlas en el rack se abren en el piano roll.
+- Los bloques de la canción muestran el nombre del patrón.
+- Al pegar notas, el patrón se alarga para que entren todas completas.
+- Logo propio, y un inicio más limpio: sin barra de reproducción ni gráfico.
+- Mover o crear notas ya no las hace sonar mientras se reproduce la música.
+- Barra flotante para cambiar de pantalla: inicio, channel rack, piano roll, canción, exportar y configuración.
+- Varios proyectos guardados en el navegador, con recientes, guardar como y cargar desde un archivo.
+- Exportación a MP3 (128 a 320 kbps), WAV (16 o 24 bits) o archivo de proyecto.
+- Los patrones tienen nombre, se eligen en una lista y se agregan con el botón + (hasta 64).
+- Loop por instrumento: repite lo que tiene hasta completar el patrón.
+- Línea suave cada 4 beats para separar los compases.
+- Los patrones ya no tienen tope de 32 pasos: el largo se ajusta solo a las notas, desde 8 pasos y de 8 en 8.
+- El rack muestra 16 pasos y se desliza con su propia barra; al final hay 4 beats (16 pasos) apagados para seguir agregando.
+- La canción se arma en su propia pantalla, con los patrones como bloques en 8 tracks, ampliables hasta 16.
+- Varios patrones pueden sonar a la vez, repetirse y dividirse.
+- M y S en cada track, para silenciarlo o escucharlo solo.
+- Contador de beats y tiempo en la barra; al tocarlo suena el metrónomo.
+- El BPM pasa arriba, junto a los selectores.
+
+Piano roll:
+
+- Piano roll en su propia pantalla completa, pensado para usarlo con los dedos.
+- Zoom horizontal y vertical por separado con dos dedos, y barras de desplazamiento.
+- Acordes: varias notas a la vez en el mismo instrumento.
+- La manito: un toque crea una nota de 4 pasos, y arrastrar mueve notas o selecciona varias.
+- Cortar, copiar, pegar, borrar, mover y dividir notas.
+- Barra de tiempo que se arrastra: marca dónde se empieza a tocar, se pega y se divide.
+- Líneas que muestran en qué paso empieza y termina la nota al crearla o alargarla.
+- Zonas de toque más grandes.
+- Los proyectos de la versión anterior se abren sin hacer nada.
+
+## v0.0.1: primera versión
+
+- Channel rack de 16 o 32 pasos, 8 patrones y modo canción.
+- Tres osciladores por canal, cada uno con su propia configuración.
+- Mixer, visualizador, demos y exportación a WAV.
