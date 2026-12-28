@@ -28,3 +28,6 @@ cpal = { version = "0.18", features = ["realtime"] }
 [target.'cfg(target_os = "android")'.dependencies]
 libc = "0.2"
 ndk = { version = "0.9", default-features = false, features = ["audio"] }
+
+[build-dependencies]
+cc = "1"

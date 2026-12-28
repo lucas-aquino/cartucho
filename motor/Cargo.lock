@@ -85,6 +85,7 @@ name = "cartucho-nativo"
 version = "0.1.0"
 dependencies = [
  "cartucho-nucleo",
+ "cc",
  "cpal",
  "dasp_sample",
  "libc",
