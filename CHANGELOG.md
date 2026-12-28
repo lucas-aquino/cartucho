@@ -2,6 +2,8 @@
 
 ## En desarrollo
 
+- Los patrones ya no tienen tope de 32 pasos: crecen de 16 en 16, con el botón + o al poner notas más allá del final.
+- Al acortar un patrón, las notas que quedan afuera se conservan y vuelven al alargarlo.
 - La canción se arma en su propia pantalla, con los patrones como bloques en 8 tracks, ampliables hasta 16.
 - Varios patrones pueden sonar a la vez, repetirse y dividirse.
 - M y S en cada track, para silenciarlo o escucharlo solo.

@@ -40,6 +40,8 @@ input:disabled{opacity:.35}input[type=range]{accent-color:#ff8597;height:32px;wi
 .row .nm[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#27141a}
 .row .nm.solo{background:var(--gold)!important;border-color:#b98309!important;color:#2b1216!important}
 .row.quiet .steps{opacity:.4}
+.len{display:flex;align-items:center;gap:4px}.len span{margin-right:4px;opacity:.8}.len b{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}.len button{min-width:40px;padding:0;font-size:20px}
+#pages{display:flex;gap:4px;overflow-x:auto;margin:10px 0;scrollbar-width:none}#pages:empty{display:none}#pages button{flex:1 0 66px;min-height:40px;padding:0 6px;font-size:14px;font-variant-numeric:tabular-nums}
 .steps{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px}
 .st{min-height:36px;padding:0;border:0;border-radius:4px;background:var(--off);position:relative;overflow:hidden;font-size:11px;box-shadow:inset 0 -4px 0 #0000001c}
 .st.b{background:var(--off2)}
@@ -89,7 +91,7 @@ input:disabled{opacity:.35}input[type=range]{accent-color:#ff8597;height:32px;wi
 .rg{display:grid;grid-template:minmax(0,1fr) 32px/minmax(0,1fr) 32px}#prc{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;outline-offset:-3px}
 #sbh,#sbv{touch-action:none;cursor:pointer;background:var(--shell);padding:8px 0}#sbv{padding:0 8px;position:relative}#sbh i,#sbv i{display:block;border-radius:6px;background:#ff8597}#sbh i{height:16px}#sbv i{position:absolute;left:8px;right:8px}#pr .full i{background:var(--line)}
 .rb{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:6px 4px;padding-bottom:max(6px,env(safe-area-inset-bottom))}#pr .rb .ic{width:100%}@media(min-height:500px){#pr .rb .ic{height:50px}}
-#rmsg{position:absolute;left:50%;top:66px;transform:translateX(-50%);margin:0;background:var(--ink);color:#27141a;padding:8px 14px;border-radius:8px;font-size:15px;pointer-events:none}#rmsg:empty{display:none}
+#rmsg{position:absolute;left:50%;top:112px;transform:translateX(-50%);margin:0;background:var(--ink);color:#27141a;padding:8px 14px;border-radius:8px;font-size:15px;pointer-events:none}#rmsg:empty{display:none}
 @media(min-width:640px){.rb{grid-template-columns:repeat(16,minmax(0,60px));justify-content:center}}
 .hint{font-size:14px;margin:0 0 8px;padding-left:18px;max-width:80ch}.hint li{margin-bottom:6px}
 #name{font-size:21px;font-weight:650;flex:0 1 210px;width:auto;background:transparent;border-color:transparent;padding:0 8px;margin-left:-8px}#name:hover,#name:focus{border-color:var(--line)}
@@ -146,9 +148,10 @@ main,header{padding-inline:8px}section{padding:12px 8px}
 
 <section aria-label="Rack">
 <div class="bar"><div class="g" id="pats" role="group" aria-label="Patrones"></div>
-<label>Pasos <select id="len"><option>16</option><option>32</option></select></label>
+<div class="len"><span>Pasos</span><button id="lenD" aria-label="Quitar 16 pasos" title="Quitar 16 pasos">−</button><b id="lenV" aria-live="polite"></b><button id="lenU" aria-label="Agregar 16 pasos" title="Agregar 16 pasos">+</button></div>
 <label>Swing <input id="swing" type="range" min="0" max="1" step=".05"></label>
 <div class="g"><button id="copy" class="ic" aria-label="Copiar patrón" title="Copiar patrón"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></svg></button><button id="paste" class="ic" aria-label="Pegar patrón" title="Pegar patrón"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M12 10v7M9 14l3 3 3-3"/></svg></button><button id="rnd" class="ic" aria-label="Notas al azar en el instrumento elegido" title="Notas al azar en el instrumento elegido"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="2.6"/></svg></button><button id="clear" class="ic" aria-label="Vaciar patrón" title="Vaciar patrón"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 20L3.7 15.2a1.5 1.5 0 0 1 0-2.1l9.4-9.4a1.5 1.5 0 0 1 2.1 0l5.1 5.1a1.5 1.5 0 0 1 0 2.1L11.2 20zM21 20H8.5M8.6 8.2l7.2 7.2"/></svg></button></div></div>
+<div id="pages" role="group" aria-label="Pasos a la vista"></div>
 <div id="rack"></div>
 <button id="add">+ Canal</button>
 </section>
@@ -166,7 +169,7 @@ main,header{padding-inline:8px}section{padding:12px 8px}
 <section aria-label="Canción"><button id="songB" class="big" aria-label="Abrir la canción a pantalla completa"><span><b>Canción</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></span><canvas id="songC" aria-hidden="true"></canvas></button><label style="margin-top:10px"><input id="follow" type="checkbox" checked style="width:22px;height:22px;accent-color:var(--red)">Seguir</label></section>
 <section><div class="bar"><button id="wav" hidden>Exportar WAV</button><button id="cp">Copiar proyecto</button></div>
 <details><summary>Abrir proyecto</summary><textarea id="txt" aria-label="Texto del proyecto"></textarea><button id="open">Abrir</button></details>
-<details><summary>Ayuda</summary><ul class="hint"><li><b>Rack:</b> clic en un instrumento para elegirlo, otro clic para escucharlo solo. Clic derecho borra un paso.</li><li><b>Piano roll:</b> con el lápiz, un toque pone o quita una nota; arrástrala para moverla, o del borde derecho para alargarla. La manito crea notas de 4 pasos y elige las que tocas; si arrastras desde un lugar vacío, seleccionas varias. Dos dedos desplazan y hacen zoom: a lo ancho o a lo alto. La barra verde se arrastra desde los números: ahí empieza a sonar, se pega y se dividen las notas.</li><li><b>Canción:</b> elige un patrón por su color y tócalo en un track: cae justo en ese beat. M silencia el track y S lo deja solo. Se edita con las mismas herramientas que el piano roll; al alargar un bloque, el patrón se repite. Las flechas lo mueven de a un beat.</li><li><b>ADSR:</b> arrastra los puntos. Con sostenido en 0 suena un golpe, sin liberación.</li><li><b>Teclado:</b> espacio toca o para; Z a M y Q a U tocan el instrumento elegido.</li></ul></details></section>
+<details><summary>Ayuda</summary><ul class="hint"><li><b>Rack:</b> clic en un instrumento para elegirlo, otro clic para escucharlo solo. Clic derecho borra un paso.</li><li><b>Piano roll:</b> con el lápiz, un toque pone o quita una nota; arrástrala para moverla, o del borde derecho para alargarla. La zona oscura del final está libre: poner una nota ahí agrega 16 pasos. La manito crea notas de 4 pasos y elige las que tocas; si arrastras desde un lugar vacío, seleccionas varias. Dos dedos desplazan y hacen zoom: a lo ancho o a lo alto. La barra verde se arrastra desde los números: ahí empieza a sonar, se pega y se dividen las notas.</li><li><b>Canción:</b> elige un patrón por su color y tócalo en un track: cae justo en ese beat. M silencia el track y S lo deja solo. Se edita con las mismas herramientas que el piano roll; al alargar un bloque, el patrón se repite. Las flechas lo mueven de a un beat.</li><li><b>ADSR:</b> arrastra los puntos. Con sostenido en 0 suena un golpe, sin liberación.</li><li><b>Teclado:</b> espacio toca o para; Z a M y Q a U tocan el instrumento elegido.</li></ul></details></section>
 <p id="msg" role="status"></p>
 </main>
 <dialog id="pr" aria-label="Piano roll">
@@ -220,22 +223,26 @@ const demo=i=>{const d=DEMOS[i],ch=KIT();ch[6].osc.forEach(o=>o.arp=d.arps);retu
 // flat lo abre en una lista de notas y pack lo vuelve a armar: un mismo tono no se pisa consigo mismo
 const flat=a=>a.flatMap((x,s)=>x?[x,...(x[3]||[])].map(([n,v,l])=>({s,n,v,l})):[]);
 const lone=l=>{const m=new Map();l.forEach(o=>m.set(o.s*128+o.n,{...o}));const z=[...m.values()].sort((a,b)=>a.s-b.s||a.n-b.n);z.forEach((o,i)=>{const w=z.slice(i+1).find(p=>p.n==o.n);if(w)o.l=Math.min(o.l,w.s-o.s)});return z};
-const pack=l=>{const d=Array(32).fill(null);lone(l).forEach(o=>{const c=[o.n,o.v,o.l],x=d[o.s];if(!x)d[o.s]=c;else(x[3]??=[]).push(c)});return d};
+const pack=l=>{const d=Array(Math.max(16,...l.map(o=>o.s+1))).fill(null);lone(l).forEach(o=>{const c=[o.n,o.v,o.l],x=d[o.s];if(!x)d[o.s]=c;else(x[3]??=[]).push(c)});return d};
 // La canción es una lista de bloques: t track, s beat de inicio, l largo en beats, p patrón, o desde qué beat del patrón arranca
 const lay=(song,pats)=>{let s=0;return song.map(p=>{const l=pats[p].len/4,c={t:p,s,l,p,o:0};s+=l;return c})};
-// Todo proyecto cargado pasa por aquí
+// Todo proyecto cargado pasa por aquí. MAXP: 64 compases, solo para que un archivo dañado no cuelgue la página
+const MAXP=1024;
 const num=(v,a,b,d)=>Number.isFinite(v)?clamp(v,a,b):d;
 const okw=(w,d)=>Object.hasOwn(WAVES,w)?w:d;
 // Los proyectos antiguos traen la onda y la envolvente en el canal: cada oscilador las hereda
 const oscs=c=>{const a=Array.isArray(c.osc)?c.osc:[{on:true,wave:c.wave,vol:1}],l=[0,1,2].map(i=>{const x=a[i]||{},v=(k,...z)=>num(x[k]??c[k],...z);return osc(okw(x.wave,i==2?'tri':'p50'),num(x.vol,0,1,.6),Math.round(num(x.semi,-24,24,0)),Math.round(num(x.fine,-50,50,0)),!!x.on,{attack:v('attack',0,1,0),decay:v('decay',.03,2,.3),sus:v('sus',0,1,.5),release:v('release',.01,2,.05),slide:v('slide',-36,36,0),vib:v('vib',0,1,0),arp:Object.hasOwn(ARPS,x.arp??c.arp)?x.arp??c.arp:'none'})});if(!l.some(x=>x.on))l[0].on=true;return l};
 const norm=o=>{if(!o||!Array.isArray(o.ch)||!o.ch.length||!Array.isArray(o.pats))throw 0;
 const ch=o.ch.slice(0,16).map(c=>({name:String(c.name||'Canal').slice(0,14),osc:oscs(c),base:Math.round(num(c.base,24,107,60)),pan:num(c.pan,-1,1,0),vol:num(c.vol,0,1,.6),mute:!!c.mute,solo:!!c.solo}));
-const pats=Array.from({length:8},(_,p)=>{const q=o.pats[p]||{};return{len:q.len==32?32:16,d:ch.map((_,k)=>{const l=[];for(let s=0;s<32;s++){const x=q.d?.[k]?.[s];if(Array.isArray(x))[x,...(Array.isArray(x[3])?x[3].slice(0,15):[])].forEach(y=>{if(Array.isArray(y))l.push({s,n:Math.round(num(y[0],24,107,60)),v:num(y[1],.05,1,1),l:Math.round(num(y[2],1,32,1))})})}
+// El largo va de 16 en 16. x guarda las notas que quedan afuera al acortar, por si se vuelve a alargar
+const note1=(s,y)=>({s,n:Math.round(num(y[0],24,107,60)),v:num(y[1],.05,1,1),l:Math.round(num(y[2],1,MAXP,1))});
+const pats=Array.from({length:8},(_,p)=>{const q=o.pats[p]||{},len=Math.ceil(num(q.len,16,MAXP,16)/16)*16,x=[];return{len,d:ch.map((_,k)=>{const l=[],a=Array.isArray(q.d?.[k])?q.d[k]:[];for(let s=0;s<Math.min(a.length,MAXP);s++){const z=a[s];if(Array.isArray(z))[z,...(Array.isArray(z[3])?z[3].slice(0,15):[])].forEach(y=>{if(Array.isArray(y))l.push(note1(s,y))})}
  // Antes de los acordes, cada nota cortaba a la anterior
- if(!(o.v>=2))l.forEach((y,i)=>{const w=l.slice(i+1).find(z=>z.s>y.s);if(w)y.l=Math.min(y.l,w.s-y.s)});return pack(l)})}});
+ if(!(o.v>=2))l.forEach((y,i)=>{const w=l.slice(i+1).find(z=>z.s>y.s);if(w)y.l=Math.min(y.l,w.s-y.s)});
+ const out=(Array.isArray(q.x?.[k])?q.x[k]:[]).filter(z=>z&&Number.isInteger(z.s)&&z.s>=len&&z.s<MAXP).map(z=>note1(z.s,[z.n,z.v,z.l]));x[k]=[...l.filter(y=>y.s>=len),...out];return pack(l.filter(y=>y.s<len))}),x}});
 const song=(Array.isArray(o.song)?o.song:[]).filter(x=>Number.isInteger(x)&&x>=0&&x<8).slice(0,64);
 // Antes la canción era una cadena de patrones: cada uno pasa a su track, en el mismo orden
-const clips=Array.isArray(o.clips)?o.clips.slice(0,600).filter(c=>c&&Number.isInteger(c.p)&&c.p>=0&&c.p<8).map(c=>({t:Math.round(num(c.t,0,15,0)),s:Math.round(num(c.s,0,1008,0)),l:Math.round(num(c.l,1,256,4)),p:c.p,o:Math.round(num(c.o,0,7,0))})):lay(song.length?song:[0],pats);
+const clips=Array.isArray(o.clips)?o.clips.slice(0,600).filter(c=>c&&Number.isInteger(c.p)&&c.p>=0&&c.p<8).map(c=>({t:Math.round(num(c.t,0,15,0)),s:Math.round(num(c.s,0,1008,0)),l:Math.round(num(c.l,1,256,4)),p:c.p,o:Math.round(num(c.o,0,MAXP/4-1,0))})):lay(song.length?song:[0],pats);
 const tracks=Math.max(8,Math.round(num(o.tracks,8,16,8)),...clips.map(c=>c.t+1)),flags=a=>Array.from({length:16},(_,i)=>i<tracks&&!!(Array.isArray(a)&&a[i]));
 return{v:3,tracks,tm:flags(o.tm),ts:flags(o.ts),clips,bpm:num(o.bpm,40,260,120),swing:num(o.swing,0,1,0),master:num(o.master,0,1,.7),mode:o.mode=='song'?'song':'pat',ch,pats}};
 
@@ -247,6 +254,9 @@ let RO=false,RS=false;
 // SO: pantalla de la canción abierta
 let SO=false;
 const PC=['#f0b429','#e8405c','#4fc46a','#5aa9e6','#f08a3c','#b38cf0','#ff9fb0','#3fc4b8'];
+// Cambia el largo de un patrón. Los bloques de la canción que lo mostraban entero lo acompañan, si tienen lugar
+const setLen=(p,n)=>{const P=S.pats[p],was=P.len;n=clamp(n,16,MAXP);if(n==was)return;P.d.forEach((a,k)=>{const l=[...flat(a),...P.x[k]];P.d[k]=pack(l.filter(y=>y.s<n));P.x[k]=l.filter(y=>y.s>=n)});P.len=n;
+ S.clips.forEach(c=>{if(c.p==p&&!c.o&&c.l==was/4)c.l=Math.min(n/4,Math.min(...S.clips.filter(z=>z.t==c.t&&z.s>c.s).map(z=>z.s))-c.s)})};
 const songOn=()=>SO||S.mode=='song'&&!RO;
 // Largo de la canción en pasos, siempre compases completos
 const total=()=>Math.max(16,Math.ceil(Math.max(0,...S.clips.map(c=>c.s+c.l))/4)*16);
@@ -309,20 +319,24 @@ let back=0;const swap=f=>{const was=songOn();f();if(playing&&was!=songOn()){if(w
 const hush=()=>{rig.v.forEach(l=>l&&l.forEach(o=>mute(o,ac.currentTime)));rig.v=[];q=[]};
 // Lleva la reproducción a otro paso
 const seek=s=>{if(!playing)return;hush();step=s;next=ac.currentTime+.04;tick()};
-const toggle=()=>{if(playing){playing=false;clearInterval(timer);hush();now=null;step=0}
+const toggle=()=>{if(playing){playing=held1=false;clearInterval(timer);hush();now=null;step=0}
  else{audio();playing=true;back=0;step=RO?ins:SO?ins*4:0;next=ac.currentTime+.08;tick();timer=setInterval(tick,25)}paint()};
 
 /* ---------- Rack ---------- */
 const bar=()=>{const m=$('mix'),b=$('sb'),o=m.scrollWidth-m.clientWidth,full=o<2,w=full?100:Math.max(12,m.clientWidth/m.scrollWidth*100),p=full?0:clamp(m.scrollLeft/o,0,1);b.classList.toggle('full',full);b.firstChild.style.width=w+'%';b.firstChild.style.marginLeft=p*(100-w)+'%';b.ariaValueNow=Math.round(p*100)};
-const build=()=>{const L=S.pats[cur].len;$('rack').innerHTML=S.ch.map((c,i)=>`<div class="row" data-i="${i}"><button class="nm"></button><div class="steps">${Array.from({length:L},(_,s)=>`<button class="st${s>>2&1?' b':''}" data-s="${s}"><i></i><span></span></button>`).join('')}</div></div>`).join('');
+// pg: grupo de 16 pasos a la vista. held1: se eligió a mano, así que no sigue a la música hasta parar
+let pg=0,pgp=-1,held1=false;
+const build=()=>{const L=16;$('rack').innerHTML=S.ch.map((c,i)=>`<div class="row" data-i="${i}"><button class="nm"></button><div class="steps">${Array.from({length:L},(_,s)=>`<button class="st${s>>2&1?' b':''}" data-s="${s}"><i></i><span></span></button>`).join('')}</div></div>`).join('');
  $('mix').innerHTML=S.ch.map((c,i)=>`<div class="strip" data-i="${i}"><button class="nm"></button><input class="pan" type="range" min="-1" max="1" step=".1" title="Paneo (doble clic: centro)"><div class="fd"><input class="vol" type="range" min="0" max="1" step=".01"><div class="mt"><i></i></div></div><span></span><div class="ms"><button class="mu" title="Silenciar">M</button><button class="so" title="Solo">S</button></div></div>`).join('');bar()};
-const paint=()=>{const P=S.pats[cur],key=S.ch.length+'/'+P.len;if(key!==built){build();built=key}
+const paint=()=>{const P=S.pats[cur],key=S.ch.length+'';if(pgp!=cur){pgp=cur;pg=0;held1=false}pg=Math.min(pg,P.len/16-1);
+ $('pages').innerHTML=P.len>16?Array.from({length:P.len/16},(_,i)=>`<button data-g="${i}" aria-pressed="${i==pg}">${i*16+1}–${i*16+16}</button>`).join(''):'';
+ if(key!==built){build();built=key}
  document.querySelectorAll('.row').forEach((r,i)=>{const c=S.ch[i],n=r.firstChild;r.classList.toggle('quiet',!on(i));n.classList.toggle('solo',c.solo);n.title=c.name+(i!=sel?'':c.solo?' (clic: escuchar todo)':' (clic: escuchar solo este)');n.ariaLabel=c.name+(c.solo?', solo':'');n.ariaPressed=i==sel;n.textContent=c.name;
-  r.querySelectorAll('.st').forEach((b,s)=>{const x=P.d[i][s];b.firstChild.style.height=x?30+x[1]*70+'%':0;b.lastChild.textContent=x&&x[0]!==c.base||x&&tonal(c)?nn(x[0]):'';b.ariaPressed=!!x;b.ariaLabel=`${c.name}, paso ${s+1}${x?', '+[x,...(x[3]||[])].map(y=>nn(y[0])).join(' '):''}`})});
+  r.querySelectorAll('.st').forEach((b,j)=>{const s=j+pg*16,x=P.d[i][s];b.dataset.s=s;b.firstChild.style.height=x?30+x[1]*70+'%':0;b.lastChild.textContent=x&&x[0]!==c.base||x&&tonal(c)?nn(x[0]):'';b.ariaPressed=!!x;b.ariaLabel=`${c.name}, paso ${s+1}${x?', '+[x,...(x[3]||[])].map(y=>nn(y[0])).join(' '):''}`})});
  document.querySelectorAll('.strip:not(.main)').forEach((r,i)=>{const c=S.ch[i],$1=k=>r.querySelector(k),n=$1('.nm'),p=$1('.pan'),v=$1('.vol'),m=$1('.mu'),s=$1('.so');r.classList.toggle('quiet',!on(i));n.textContent=n.title=c.name;n.ariaPressed=i==sel;p.value=c.pan;p.ariaLabel='Paneo '+c.name;v.value=c.vol;v.ariaLabel='Volumen '+c.name;r.children[3].textContent=db(c.vol);m.ariaPressed=c.mute;m.ariaLabel='Silenciar '+c.name;s.ariaPressed=c.solo;s.ariaLabel='Solo '+c.name});$('mdb').textContent=db(S.master);
  $('play').ariaLabel=playing?'Parar':'Tocar';$('play').title=(playing?'Parar':'Tocar')+' (espacio)';$('play').querySelector('path').setAttribute('d',playing?'M3 3h10v10H3z':skin=='negro'?'M4 1.5L14 8L4 14.5z':'M3 1h3v2h3v2h3v2h2v2h-2v2H9v2H6v2H3z');{const p=S.mode=='pat',m=$('mode');m.textContent=p?'P':'C';m.className=p?'p':'';m.title=p?'Patrón: repite el patrón actual (clic: canción)':'Canción: toca la cadena de patrones (clic: patrón)';m.ariaLabel=p?'Modo patrón. Pulsa para cambiar a canción':'Modo canción. Pulsa para cambiar a patrón'}
  for(const k of ['bpm','swing','master'])if(document.activeElement!==$(k)||k!='bpm')$(k).value=S[k];
- $('len').value=P.len;$('undo').disabled=hi<1;$('redo').disabled=hi>=hist.length-1;$('paste').disabled=!clip;$('add').disabled=$('dup').disabled=S.ch.length>=16;$('del').disabled=S.ch.length<2;
+ $('lenV').textContent=P.len;$('lenD').disabled=P.len<=16;$('lenU').disabled=P.len>=MAXP;$('undo').disabled=hi<1;$('redo').disabled=hi>=hist.length-1;$('paste').disabled=!clip;$('add').disabled=$('dup').disabled=S.ch.length>=16;$('del').disabled=S.ch.length<2;
  $('pats').innerHTML=S.pats.map((p,i)=>`<button id="p${i}" data-p="${i}" aria-pressed="${i==cur}" aria-label="Patrón ${i+1}" style="font-size:20px;min-width:44px${p.d.some(a=>a.some(Boolean))||i==cur?'':';opacity:.45'}">${i+1}</button>`).join('');
  const c=S.ch[sel];if(document.activeElement!==$('name'))$('name').value=c.name;
  const O=c.osc[ot];[...$('tabs').children].forEach((b,i)=>{b.ariaSelected=i==ot;b.tabIndex=i==ot?0:-1;b.classList.toggle('on',c.osc[i].on);b.ariaLabel=`Oscilador ${i+1}, ${c.osc[i].on?'encendido':'apagado'}`});$('osc').setAttribute('aria-labelledby','t'+ot);
@@ -358,7 +372,7 @@ M.addEventListener('input',e=>{const i=si(e);if(i<0)return;S.ch[i][e.target.clas
 M.addEventListener('change',e=>{if(si(e)>=0)commit()});
 M.addEventListener('dblclick',e=>{const i=si(e);if(i>=0&&e.target.className=='pan'){S.ch[i].pan=0;commit()}});
 R.addEventListener('keydown',e=>{const c=cell(e);if(!c)return;const d={ArrowRight:1,ArrowLeft:-1}[e.key],n={ArrowUp:1,ArrowDown:-1}[e.key];
- if(d){e.preventDefault();e.target.parentNode.children[c[1]+d]?.focus()}
+ if(d){e.preventDefault();const z=c[1]+d,row=e.target.parentNode;if(z>=0&&z<S.pats[cur].len){if(z>>4!=pg){pg=z>>4;held1=true;paint()}row.children[z%16].focus()}}
  if(n){e.preventDefault();const x=S.pats[cur].d[c[0]][c[1]];if(x){const l=[x,...(x[3]||[])];if(l.every(y=>y[0]+n>=24&&y[0]+n<=107))l.forEach(y=>y[0]+=n);sel=c[0];fit();hit(c[0],x[0]);commit()}}});
 
 /* ---------- Editor ---------- */
@@ -399,11 +413,13 @@ let KW=46;
 // En las notas, las filas son tonos y cada celda un paso. En la canción, las filas son tracks y cada celda un beat
 let LOW=24,TOP=107;
 const size=c=>{const d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!=Math.round(w*d)||c.height!=Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);return[x,w,h]};
-const len=()=>SO?Math.min(1024,Math.ceil(Math.max(0,...S.clips.map(c=>c.s+c.l))/16)*16+64):S.pats[cur].len,plen=()=>S.pats[cur].len/4;
+const len=()=>SO?Math.min(1024,Math.ceil(Math.max(0,...S.clips.map(c=>c.s+c.l))/16)*16+64):Math.min(MAXP,S.pats[cur].len+(RO?16:0)),plen=()=>S.pats[cur].len/4;
 // Z: ancho de paso, alto de fila y desplazamiento. ns: notas seleccionadas (por clave). ins: paso donde está la barra de tiempo
 const ZN={cw:0,rh:30,x:0,y:0},ZS={cw:0,rh:44,x:0,y:0};let Z=ZN;
 let tool='draw',ns=new Set(),ins=0,CB={},act=null,last=1,pushed=false;
-const key=o=>o.s*128+o.n,end=o=>Math.min(o.s+o.l,len()),list=()=>SO?S.clips.map(c=>({s:c.s,n:TOP-c.t,v:1,l:c.l,p:c.p,o:c.o})):flat(S.pats[cur].d[sel]),seen=()=>list().filter(o=>o.s<len());
+const key=o=>o.s*128+o.n,end=o=>Math.min(o.s+o.l,len()),list=()=>SO?S.clips.map(c=>({s:c.s,n:TOP-c.t,v:1,l:c.l,p:c.p,o:c.o})):flat(S.pats[cur].d[sel]).map(o=>({...o,l:Math.min(o.l,(act?len():S.pats[cur].len)-o.s)})),seen=()=>list().filter(o=>o.s<len());
+// Alarga el patrón, de a 16, hasta donde llegan las notas nuevas
+const grow=ends=>{if(SO)return;const L=S.pats[cur].len,m=Math.max(0,...flat(S.pats[cur].d[sel]).map(o=>ends?o.s+o.l:o.s+1));if(m>L){setLen(cur,Math.ceil(m/16)*16);say('Patrón de '+S.pats[cur].len+' pasos')}};
 const picked=()=>seen().filter(o=>ns.has(key(o)));
 // Mientras suena, la barra acompaña la reproducción; al parar vuelve a donde se la dejó
 // Guías: líneas donde empieza y termina la nota que se crea o se alarga. Quedan un momento al soltar el dedo
@@ -425,7 +441,7 @@ const roll=()=>{if(!RO&&!SO){mini();return miniS()}bound();const[x,w,h]=size(V),
  x.save();x.beginPath();x.rect(KW,RUL,w-KW,gh);x.clip();
  for(let n=n1;n>=n0;n--){x.fillStyle=(SO?(TOP-n)%2:NN[n%12].length>1)?K('#3a1b21'):K('#4b262d');x.fillRect(KW,Y(n),w-KW,Z.rh-1);if(n%12==0&&!SO){x.fillStyle=K('#9b6a70');x.fillRect(KW,Y(n)+Z.rh-1,w-KW,1)}}
  for(let s=s0;s<=s1;s++){if(SO&&(s%4&&Z.cw<14||s%16&&Z.cw<4))continue;x.fillStyle=s%4?K('#2b1216'):K('#9b6a70');x.fillRect(X(s),RUL,1,gh)}
- if(SO){x.fillStyle='#00000073';x.fillRect(Math.max(KW,X(total()/4)),RUL,w,gh)}
+ x.fillStyle='#00000073';x.fillRect(Math.max(KW,X(SO?total()/4:S.pats[cur].len)),RUL,w,gh);
  if(!SO&&now&&now.p==cur&&playing){x.fillStyle=K('#f0b42940');x.fillRect(X(now.s),RUL,Z.cw,gh)}
  const fs=Math.min(13,Z.rh-5);x.font=`600 ${fs}px Archivo,sans-serif`;
  a.forEach(o=>{const A=X(o.s)+1,W=(end(o)-o.s)*Z.cw-2,y=Y(o.n),on=ns.has(key(o));x.globalAlpha=SO&&!heard(TOP-o.n)?.35:1;x.fillStyle=on?'#fff':SO?PC[o.p]:K('#f0b429');x.fillRect(A,y,W,Z.rh-1);x.fillStyle=on?SO?PC[o.p]:'#e8405c':K('#fff3cf');x.fillRect(A,y,W,on&&SO?6:3);if(SO){if(A<w&&A+W>KW&&Z.rh>34)inside(x,o,A,y+20,W,Z.rh-25,Z.cw);if(W>12){x.fillStyle='#1b0a0d';x.font='700 13px Archivo,sans-serif';x.fillText(o.p+1,Math.max(A,Math.min(KW,A+W-16))+4,y+(Z.rh>34?12:Z.rh/2+1))}return}if(W>18){x.fillStyle='#0000004d';x.fillRect(A+W-5,y+6,2,Z.rh-12)}if(fs>=9&&W>30){x.fillStyle='#2b1216';x.fillText(nn(o.n),A+5,y+Z.rh/2+1)}});
@@ -471,7 +487,7 @@ const near=q=>{const k=fat?1:.35,up=Math.min(Math.max(0,(48-Z.rh)/2),Z.rh*.45)*k
  for(const o of seen()){const x0=o.s*Z.cw,x1=end(o)*Z.cw,y0=(TOP-o.n)*Z.rh,l=x0-q.cx,g=q.cx-x1,dy=Math.max(0,y0-q.cy,q.cy-y0-Z.rh);if(l>lf||g>rt||dy>up)continue;const dx=Math.max(0,l,g);if(dx+dy<m){m=dx+dy;hit={o,out:dx>0}}}return hit};
 // Pasos o tonos recorridos: hay que mover el dedo a propósito para que cuente
 const went=(d,u,free)=>!free&&Math.abs(d)<Math.max(u*.5,fat?14:0)?0:Math.round(d/u);
-const begin=p=>{guide(null);const l=list(),q=at(p),{h:gh,vl}=area();act={base:list(),b0:S.ch[sel].base,keep:[...ns],p,q,l};
+const begin=p=>{guide(null);if(!SO)save(list());const l=list(),q=at(p),{h:gh,vl}=area();act={base:list(),b0:S.ch[sel].base,keep:[...ns],p,q,l};
  if(vl&&p.y>=RUL+gh){act.t='vel';return drag(p)}
  if(p.y<RUL||fat&&p.y<RUL+14&&Math.abs(q.cx-head()*Z.cw)<24){act.t='rule';return drag(p)}
  if(p.x<KW&&SO){act.t='ms';act.k=q.cy-(TOP-q.n)*Z.rh<13?null:p.x<28?'tm':'ts';return}
@@ -479,7 +495,7 @@ const begin=p=>{guide(null);const l=list(),q=at(p),{h:gh,vl}=area();act={base:li
  const add=n=>{l.push(n);save((l));act.l=list();act.o=n;root(n.n);ear(n.n);act.nu=true;guide(key(n))};
  // La manito crea notas de 4 pasos y las deja elegidas; el lápiz repite el último largo
  // En la canción, un toque pone el patrón elegido justo en ese beat
- const fresh=l=>{if(!SO)return{s:q.s,n:q.n,v:1,l:Math.min(l,len()-q.s)};return{s:q.s,n:q.n,v:1,l:Math.min(plen(),len()-q.s),p:cur,o:0}};
+ const fresh=l=>{if(!SO)return{s:q.s,n:q.n,v:1,l:Math.min(l,(q.s<S.pats[cur].len?S.pats[cur].len:len())-q.s)};return{s:q.s,n:q.n,v:1,l:Math.min(plen(),len()-q.s),p:cur,o:0}};
  act.make=()=>{act.out=false;if(tool=='draw'){ns.clear();act.t='new';add(fresh(last))}else{act.t='move';act.ds=act.dn=0;add(fresh(4));ns=new Set([key(act.o)]);act.ks=new Set(ns)}};
  const g=near(q),o=g&&g.o;
  if(o){if(SO)cur=o.p;const W=(end(o)-o.s)*Z.cw,e=end(o)*Z.cw-q.cx;act.o=o;act.out=g.out;act.ds=act.dn=0;if(tool=='hand'&&!ns.has(key(o)))ns=new Set([key(o)]);act.ks=ns.has(key(o))?new Set(picked().map(key)):new Set([key(o)]);act.t=tool!='sel'&&e<Math.min(26,W*.42)?'size':'move';if(act.t=='size')guide(key(o));if(!g.out)ear(o.n,o.v)}
@@ -502,7 +518,7 @@ const finish=()=>{if(!act)return;if(act.t=='wait'||act.out&&!act.mv)act.make();c
  if(!mv&&!nu&&(t=='move'||t=='size')&&tool!='hand'){const k=key(o);if(tool=='draw'){save((list().filter(x=>key(x)!=k)));ns.delete(k)}else ns.has(k)?ns.delete(k):ns.add(k)}
  if(!mv&&t=='box')ns.clear();
  if(!mv&&t=='ms'&&act.k){const a=S[act.k],k=TOP-act.q.n;a[k]=!a[k]}
- unguide();act=null;commit()};
+ grow(t=='size'&&mv||act.len);unguide();act=null;commit()};
 const cancel=()=>{if(act){guide(null);save(act.base);S.ch[sel].base=act.b0;ns=new Set(act.keep);act=null;paint()}};
 
 /* Un dedo edita; dos dedos desplazan y hacen zoom: separarlos a lo ancho cambia el ancho, a lo alto el alto */
@@ -524,7 +540,7 @@ V.addEventListener('wheel',e=>{e.preventDefault();const p=xy(e),k=Math.exp(-(e.d
  else if(e.shiftKey)Z.x+=e.deltaY||e.deltaX;else{Z.x+=e.deltaX;Z.y+=e.deltaY}roll()},{passive:false});
 
 /* Botones del piano roll */
-const nudge=(ds,dn)=>{const g=picked().length?picked():seen();if(!g.length)return;const m=shifted(list(),new Set(g.map(key)),ds,dn);if(ns.size)ns=m.ks;ear(g[0].n+m.dn);save((m.l));commit()};
+const nudge=(ds,dn)=>{const g=picked().length?picked():seen();if(!g.length)return;const m=shifted(list(),new Set(g.map(key)),ds,dn);if(ns.size)ns=m.ks;ear(g[0].n+m.dn);save((m.l));grow();commit()};
 const after=g=>{const e=Math.ceil(Math.max(...g.map(end))/4)*4;return e<len()?e:-1};
 const copyN=()=>{const g=picked();if(!g.length)return false;const s0=Math.min(...g.map(o=>o.s)),e=after(g);CB[SO]=g.map(o=>({...o,s:o.s-s0,l:end(o)-o.s}));ins=e<0?s0:e;return s0+1};
 const drop=()=>save((list().filter(o=>!ns.has(key(o)))));
@@ -533,13 +549,13 @@ const RB={
  rAll(){if(tool=='draw')tool='sel';const all=seen();ns=picked().length==all.length?new Set():new Set(all.map(key));paintR()},
  rCut(){const s=copyN();if(s){ins=s-1;drop();ns.clear();commit()}},
  rCopy(){if(copyN()){say('Copiado');paintR()}},
- rPaste(){const nclip=CB[SO];if(!nclip)return;const g=nclip.filter(o=>ins+o.s<len()).map(o=>({...o,s:o.s+ins}));save(([...list(),...g]));ns=new Set(g.map(key));if(tool=='draw')tool='sel';if(g.length<nclip.length)say('No entró todo');ear(g[0].n);const e=after(g);if(e>=0)ins=e;commit()},
+ rPaste(){const nclip=CB[SO];if(!nclip)return;const g=nclip.filter(o=>ins+o.s<len()).map(o=>({...o,s:o.s+ins}));save(([...list(),...g]));grow();ns=new Set(g.map(key));if(tool=='draw')tool='sel';if(g.length<nclip.length)say('No entró todo');ear(g[0].n);const e=after(g);if(e>=0)ins=e;commit()},
  rDel(){drop();ns.clear();commit()},
  // Divide en dos, en la barra de tiempo, las notas seleccionadas o todas las que la barra atraviesa
  rSplit(){const b=Math.round(head()),g=(picked().length?picked():seen()).filter(o=>o.s<b&&end(o)>b);if(!g.length)return say(SO?'No hay patrones bajo la barra':'No hay notas bajo la barra');const ks=new Set(g.map(key)),two=g.flatMap(o=>[{...o,l:b-o.s},{...o,s:b,l:end(o)-b,...SO&&{o:(o.o+b-o.s)%(S.pats[o.p].len/4)}}]);if(ns.size)two.forEach(o=>ns.add(key(o)));save(([...list().filter(o=>!ks.has(key(o))),...two]));commit()},
  rL(){nudge(-1,0)},rR(){nudge(1,0)},rU(){nudge(0,1)},rD(){nudge(0,-1)},rOD(){nudge(0,-12)},rOU(){nudge(0,12)},
  rTA(){if(S.tracks<16){S.tracks++;ns.clear();commit();Z.y=1e6;roll()}},rTD(){if(S.clips.some(c=>c.t==S.tracks-1))return say('El último track tiene patrones');S.tracks--;S.tm[S.tracks]=S.ts[S.tracks]=false;ns.clear();commit()},
- rFit(){if(SO){Z.cw=area().w/(total()/4);Z.rh=0;Z.x=Z.y=0;return roll()}const p=seen().map(o=>o.n),{w,h}=area();Z.cw=w/len();if(p.length){const t=Math.max(...p)+2,b=Math.min(...p)-2;Z.rh=clamp(h/(t-b+1),14,36);bound();Z.y=(TOP-(t+b)/2+.5)*Z.rh-h/2}Z.x=0;roll()},
+ rFit(){if(SO){Z.cw=area().w/(total()/4);Z.rh=0;Z.x=Z.y=0;return roll()}const p=seen().map(o=>o.n),{w,h}=area();Z.cw=w/S.pats[cur].len;if(p.length){const t=Math.max(...p)+2,b=Math.min(...p)-2;Z.rh=clamp(h/(t-b+1),14,36);bound();Z.y=(TOP-(t+b)/2+.5)*Z.rh-h/2}Z.x=0;roll()},
  rClose(){shut()},rPlay(){toggle()},rSolo(){RS=!RS;paint()},rUndo(){jump(-1)},rRedo(){jump(1)}};
 for(const k in RB)$(k).onclick=RB[k];
 const paintR=()=>{if(SO){TOP=S.tracks-1;$('rTA').disabled=S.tracks>15;$('rTD').disabled=S.tracks<9;$('rPal').innerHTML=S0.map(i=>`<button data-p="${i}" style="--c:${PC[i]}" aria-pressed="${i==cur}" aria-label="Patrón ${i+1}">${i+1}</button>`).join('')}
@@ -569,19 +585,19 @@ D.addEventListener('keyup',e=>{if(e.key==' ')e.preventDefault()});
 /* ---------- Botones ---------- */
 const click=(o)=>{for(const k in o)$(k).onclick=o[k]};
 const view=p=>{cur=p;fit();paint()};
-click({play:toggle,met(){met=!met;count();say(met?'Metrónomo encendido':'Metrónomo apagado')},mode(){swap(()=>{S.mode=S.mode=='pat'?'song':'pat'});commit()},undo(){jump(-1)},redo(){jump(1)},
+click({play:toggle,lenU(){const n=S.pats[cur].len;setLen(cur,n+16);pg=n/16;held1=true;commit();$('pages').lastChild?.scrollIntoView({block:'nearest',inline:'nearest'})},lenD(){setLen(cur,S.pats[cur].len-16);commit()},met(){met=!met;count();say(met?'Metrónomo encendido':'Metrónomo apagado')},mode(){swap(()=>{S.mode=S.mode=='pat'?'song':'pat'});commit()},undo(){jump(-1)},redo(){jump(1)},
  copy(){clip=JSON.stringify(S.pats[cur]);paint();say('Patrón copiado')},
- paste(){const p=JSON.parse(clip);S.pats[cur]={len:p.len,d:S.ch.map((_,i)=>p.d[i]||Array(32).fill(null))};commit()},
- clear(){S.pats[cur].d=S.ch.map(()=>Array(32).fill(null));commit()},
- rnd(){const c=S.ch[sel],L=S.pats[cur].len,sc=[0,3,5,7,10,12],drum=!tonal(c),b=Math.floor(c.base/12)*12+9-(c.base%12<9?12:0);S.pats[cur].d[sel]=Array.from({length:32},(_,s)=>s<L&&Math.random()<(s%4?.3:.75)?[drum?c.base:clamp(b+sc[Math.floor(Math.random()*6)],24,107),s%4?.7:1,drum?1:1+Math.floor(Math.random()*2)]:null);{const d=S.pats[cur].d[sel];d.forEach((x,s)=>{if(x&&d[s+1])x[2]=1})}fit();commit()},
- add(){S.ch.push(mk('Canal '+(S.ch.length+1),'p50',60,.3,.5,{vol:.5}));S.pats.forEach(p=>p.d.push(Array(32).fill(null)));sel=S.ch.length-1;fit();commit()},
- dup(){S.ch.push({...JSON.parse(JSON.stringify(S.ch[sel])),name:(S.ch[sel].name.slice(0,12)+' 2')});S.pats.forEach(p=>p.d.push(JSON.parse(JSON.stringify(p.d[sel]))));sel=S.ch.length-1;commit()},
- del(){S.ch.splice(sel,1);S.pats.forEach(p=>p.d.splice(sel,1));clip=null;sel=Math.min(sel,S.ch.length-1);fit();commit()},
+ paste(){const p=JSON.parse(clip);S.pats[cur]={len:p.len,d:S.ch.map((_,i)=>p.d[i]||pack([])),x:S.ch.map((_,i)=>p.x[i]||[])};commit()},
+ clear(){S.pats[cur].d=S.ch.map(()=>pack([]));S.pats[cur].x=S.ch.map(()=>[]);commit()},
+ rnd(){const c=S.ch[sel],L=S.pats[cur].len,sc=[0,3,5,7,10,12],drum=!tonal(c),b=Math.floor(c.base/12)*12+9-(c.base%12<9?12:0);S.pats[cur].d[sel]=Array.from({length:L},(_,s)=>Math.random()<(s%4?.3:.75)?[drum?c.base:clamp(b+sc[Math.floor(Math.random()*6)],24,107),s%4?.7:1,drum?1:1+Math.floor(Math.random()*2)]:null);{const d=S.pats[cur].d[sel];d.forEach((x,s)=>{if(x&&d[s+1])x[2]=1})}fit();commit()},
+ add(){S.ch.push(mk('Canal '+(S.ch.length+1),'p50',60,.3,.5,{vol:.5}));S.pats.forEach(p=>{p.d.push(pack([]));p.x.push([])});sel=S.ch.length-1;fit();commit()},
+ dup(){S.ch.push({...JSON.parse(JSON.stringify(S.ch[sel])),name:(S.ch[sel].name.slice(0,12)+' 2')});S.pats.forEach(p=>{p.d.push(JSON.parse(JSON.stringify(p.d[sel])));p.x.push(JSON.parse(JSON.stringify(p.x[sel])))});sel=S.ch.length-1;commit()},
+ del(){S.ch.splice(sel,1);S.pats.forEach(p=>{p.d.splice(sel,1);p.x.splice(sel,1)});clip=null;sel=Math.min(sel,S.ch.length-1);fit();commit()},
  test(){hit(sel,S.ch[sel].base)},
  async cp(){const j=JSON.stringify(S);try{await navigator.clipboard.writeText(j);say('Proyecto copiado. Pégalo en un archivo de texto para guardarlo.')}catch(e){$('txt').value=j;document.querySelector('details').open=true;say('No se pudo copiar solo. El texto está en el cuadro de abajo del proyecto.')}},
  open(){try{load(JSON.parse($('txt').value));$('txt').value='';say('Proyecto abierto')}catch(e){say('Ese texto no es un proyecto válido. Copia el texto completo e inténtalo otra vez.')}}});
 $('pats').onclick=e=>{const b=e.target.closest('button');if(b){const p=+b.dataset.p;if(playing&&S.mode=='song')$('follow').checked=false;view(p);$('p'+p).focus()}};
-$('len').onchange=e=>{S.pats[cur].len=+e.target.value;commit()};
+$('pages').onclick=e=>{const b=e.target.closest('button');if(b){pg=+b.dataset.g;held1=true;paint();const n=$('pages').children[pg];n.focus({preventScroll:true});n.scrollIntoView({block:'nearest',inline:'nearest'})}};
 $('demo').onchange=e=>{const v=e.target.value;if(v!==''){load(demo(+v));step=0;say('Demo cargada')}e.target.value='';e.target.blur()};
 $('skin').value=skin;$('skin').onchange=e=>{skin=e.target.value;document.documentElement.dataset.skin=skin;try{localStorage.setItem('rack8skin',skin)}catch(x){}paint();e.target.blur()};
 $('bpm').ariaLabel='Tempo en BPM';$('bpm').onchange=e=>{S.bpm=num(parseFloat(e.target.value),40,260,S.bpm);e.target.value=S.bpm;commit()};
@@ -628,6 +644,7 @@ const meters=()=>{if(!rig)return;document.querySelectorAll('.strip').forEach(x=>
 const frame=()=>{if(playing){let m=null;while(q.length&&q[0].t<=ac.currentTime)m=q.shift();if(m){
  if(m.on){const h=m.on.find(c=>c.p==cur)||m.on[0];m.p=h?h.p:-1;m.s=h?h.s:-1}const was=now;now=m;
  if(m.on&&!RO&&!SO&&$('follow').checked&&m.p>=0&&m.p!=cur&&!pen){cur=m.p;paint()}
+ if(!RO&&!SO&&!pen&&!held1&&$('follow').checked&&m.p==cur&&m.s>=0&&m.s>>4!=pg){pg=m.s>>4;paint()}
  // La vista acompaña a la barra si estaba a la vista
  if(SO&&!F.size&&was&&was.on){const w=area().w,x=a=>a/4*Z.cw-Z.x;if(x(was.a)>=0&&x(was.a)<=w&&(x(m.a)>w-4||x(m.a)<0))Z.x=m.a/4*Z.cw}
  light();roll();count()}}wave();spec();meters();requestAnimationFrame(frame)};
