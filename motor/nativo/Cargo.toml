@@ -13,8 +13,16 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 cartucho-nucleo = { path = "../nucleo" }
 serde_json = "1"
+dasp_sample = "0.11"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
 cpal = "0.18"
 
 # Pide al sistema la salida de baja latencia
-[target.'cfg(any(target_os = "android", target_os = "windows"))'.dependencies]
+[target.'cfg(target_os = "windows")'.dependencies]
 cpal = { version = "0.18", features = ["realtime"] }
+
+# En Android se usa AAudio directamente: cpal necesita Java para abrir la salida
+[target.'cfg(target_os = "android")'.dependencies]
+libc = "0.2"
+ndk = { version = "0.9", default-features = false, features = ["audio"] }

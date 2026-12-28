@@ -14,6 +14,8 @@ pub struct Cartucho {
     editor: Editor,
     salida: Option<Salida>,
     respuesta: Vec<u8>,
+    /// Por qué no se pudo abrir el audio la última vez
+    error: String,
 }
 
 impl Cartucho {
@@ -22,7 +24,10 @@ impl Cartucho {
     fn salida(&mut self) -> Option<&Salida> {
         if self.salida.as_ref().is_none_or(Salida::perdida) {
             self.salida = None;
-            self.salida = Salida::abrir(Arc::new(self.editor.proyecto().clone()));
+            match Salida::abrir(Arc::new(self.editor.proyecto().clone())) {
+                Ok(s) => (self.salida, self.error) = (Some(s), String::new()),
+                Err(e) => self.error = e,
+            }
         }
         self.salida.as_ref()
     }
@@ -34,7 +39,7 @@ fn que(n: i32) -> Que {
 
 #[no_mangle]
 pub extern "C" fn cartucho_nuevo() -> *mut Cartucho {
-    Box::into_raw(Box::new(Cartucho { editor: Editor::nuevo(demos::vacio()), salida: None, respuesta: vec![] }))
+    Box::into_raw(Box::new(Cartucho { editor: Editor::nuevo(demos::vacio()), salida: None, respuesta: vec![], error: String::new() }))
 }
 
 /// # Safety
@@ -76,6 +81,17 @@ pub unsafe extern "C" fn cartucho_texto(c: *mut Cartucho, largo: *mut usize) -> 
     c.respuesta = c.editor.proyecto().a_json().into_bytes();
     *largo = c.respuesta.len();
     c.respuesta.as_ptr()
+}
+
+/// Por qué no se pudo abrir el audio, o nada. Vale hasta la próxima llamada.
+///
+/// # Safety
+/// `c` tiene que venir de `cartucho_nuevo`, y `largo` apuntar a un número.
+#[no_mangle]
+pub unsafe extern "C" fn cartucho_error(c: *const Cartucho, largo: *mut usize) -> *const u8 {
+    let c = &*c;
+    *largo = c.error.len();
+    c.error.as_ptr()
 }
 
 /// Abre la salida de audio, para que la primera nota no espere. Devuelve 0 si no se pudo.

@@ -38,6 +38,7 @@ class Motor {
       _parar = l.lookupFunction<_SoloC, _SoloD>('cartucho_parar'),
       _cerrar = l.lookupFunction<_SoloC, _SoloD>('cartucho_cerrar'),
       _preparar = l.lookupFunction<_PrepararC, _PrepararD>('cartucho_preparar'),
+      _error = l.lookupFunction<_ErrorC, _ErrorC>('cartucho_error'),
       _leer = l.lookupFunction<_EstadoC, _EstadoD>('cartucho_estado', isLeaf: true),
       _c = l.lookupFunction<_NuevoC, _NuevoC>('cartucho_nuevo')();
 
@@ -49,6 +50,7 @@ class Motor {
   final _ProbarD _probar;
   final _SoloD _parar, _cerrar;
   final _PrepararD _preparar;
+  final _ErrorC _error;
   final _EstadoD _leer;
   final Pointer<Void> _c;
   final _estado = calloc<Estado>();
@@ -82,6 +84,12 @@ class Motor {
   /// Abre la salida de audio. Devuelve si se pudo.
   bool preparar() => _preparar(_c) != 0;
 
+  /// Por qué no se pudo abrir el audio, o nada.
+  String get error {
+    final p = _error(_c, _largo);
+    return utf8.decode(p.asTypedList(_largo.value));
+  }
+
   /// Un patrón, o la canción si [que] es negativo.
   bool tocar(int que, [int desde = 0]) => _tocar(_c, que, desde) != 0;
   void seguir(int que) => _seguir(_c, que);
@@ -114,5 +122,6 @@ typedef _SoloC = Void Function(_P);
 typedef _SoloD = void Function(_P);
 typedef _PrepararC = Uint32 Function(_P);
 typedef _PrepararD = int Function(_P);
+typedef _ErrorC = Pointer<Uint8> Function(_P, Pointer<Size>);
 typedef _EstadoC = Void Function(_P, Pointer<Estado>);
 typedef _EstadoD = void Function(_P, Pointer<Estado>);

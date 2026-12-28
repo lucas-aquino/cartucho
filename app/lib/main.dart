@@ -43,7 +43,7 @@ class _PruebaState extends State<Prueba> with SingleTickerProviderStateMixin, Wi
   bool sonando = false, cancion = false, sinAudio = false;
   final _medidas = <double>[];
   bool _midiendo = false;
-  int _antes = 0, _cuadros = 0, _bloque = 0, _cortes = 0;
+  int _antes = 0, _cuadros = 0, _bloque = 0, _cortes = 0, _ultimo = 0;
 
   @override
   void initState() {
@@ -71,6 +71,12 @@ class _PruebaState extends State<Prueba> with SingleTickerProviderStateMixin, Wi
   /// Una vez por cuadro: por dónde va la música y si ya sonó la nota de la medición.
   void _cuadro(Duration _) {
     final e = m.estado;
+    // Se cambió la salida, por ejemplo al enchufar auriculares: se abre la nueva y sigue
+    if (sonando && e.haySalida == 0) {
+      setState(() => sinAudio = !(sonando = m.tocar(cancion ? -1 : patron, max(0, _ultimo))));
+      return;
+    }
+    if (e.cuenta > 0) _ultimo = e.paso;
     if (e.cuenta > 0 && cancion && e.que < 0) {
       _paso.value = _enCancion(e.paso);
     } else {
@@ -251,7 +257,7 @@ class _PruebaState extends State<Prueba> with SingleTickerProviderStateMixin, Wi
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  sinAudio ? 'No se pudo abrir la salida de audio.' : '${e.hz} Hz · bloques de ${e.bloque} · ${e.cortes} cortes',
+                  sinAudio ? 'No se pudo abrir la salida de audio. ${m.error}' : '${e.hz} Hz · bloques de ${e.bloque} · ${e.cortes} cortes',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: sinAudio ? _rojo : _crema.withValues(alpha: .75), fontSize: 14),
                 ),

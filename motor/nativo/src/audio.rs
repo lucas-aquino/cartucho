@@ -3,13 +3,15 @@
 
 use crate::Estado;
 use cartucho_nucleo::{Motor, Proyecto, Que};
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{BufferSize, Device, ErrorKind, FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use dasp_sample::{FromSample, Sample};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::Arc;
 use std::time::Instant;
+
+#[cfg_attr(target_os = "android", path = "android.rs")]
+#[cfg_attr(not(target_os = "android"), path = "escritorio.rs")]
+mod equipo;
 
 /// Muestras que se calculan de una vez
 const TROZO: usize = 1024;
@@ -38,52 +40,23 @@ pub struct Salida {
     basura: Receiver<Arc<Proyecto>>,
     compartido: Arc<Compartido>,
     hz: u32,
-    _corriente: Stream,
+    /// Mientras exista, suena
+    _corriente: Option<equipo::Corriente>,
 }
 
 impl Salida {
-    pub fn abrir(p: Arc<Proyecto>) -> Option<Salida> {
-        // En Android, consultar los dispositivos pasa por Java y puede no estar disponible
-        catch_unwind(AssertUnwindSafe(|| {
-            let d = cpal::default_host().default_output_device()?;
-            opciones(&d).into_iter().find_map(|(c, f)| match f {
-                SampleFormat::F32 => Self::con::<f32>(&d, c, &p),
-                SampleFormat::I16 => Self::con::<i16>(&d, c, &p),
-                SampleFormat::I32 => Self::con::<i32>(&d, c, &p),
-                _ => None,
-            })
-        }))
-        .ok()
-        .flatten()
+    /// Si no se puede, dice por qué
+    pub fn abrir(p: Arc<Proyecto>) -> Result<Salida, String> {
+        equipo::abrir(&p)
     }
 
-    fn con<T: SizedSample + FromSample<f32>>(d: &Device, config: StreamConfig, p: &Arc<Proyecto>) -> Option<Salida> {
+    /// Las dos puntas: lo que se queda en el hilo de audio y lo que usa el resto
+    fn partes(p: &Arc<Proyecto>, hz: u32) -> (Hilo, Salida) {
         let (avisos, recibe) = sync_channel(256);
         let (tira, basura) = sync_channel(256);
         let compartido = Arc::new(Compartido::default());
-        let (c, e) = (compartido.clone(), compartido.clone());
-        let mut hilo = Hilo { motor: Motor::nuevo(config.sample_rate, p.clone()), recibe, tira, c, izq: [0.; TROZO], der: [0.; TROZO] };
-        let canales = config.channels as usize;
-        let corriente = d
-            .build_output_stream(
-                config,
-                move |sale: &mut [T], info: &cpal::OutputCallbackInfo| {
-                    let t = info.timestamp();
-                    let falta = t.playback.checked_duration_since(t.callback).unwrap_or_default();
-                    hilo.atender(falta.as_micros() as u32);
-                    hilo.llenar(sale, canales);
-                },
-                move |error: cpal::Error| match error.kind() {
-                    ErrorKind::Xrun => drop(e.cortes.fetch_add(1, Relaxed)),
-                    // Suena igual, solo que con menos prioridad
-                    ErrorKind::RealtimeDenied => {}
-                    _ => e.perdida.store(true, Relaxed),
-                },
-                None,
-            )
-            .ok()?;
-        corriente.play().ok()?;
-        Some(Salida { avisos, basura, compartido, hz: config.sample_rate, _corriente: corriente })
+        let hilo = Hilo { motor: Motor::nuevo(hz, p.clone()), recibe, tira, c: compartido.clone(), izq: [0.; TROZO], der: [0.; TROZO] };
+        (hilo, Salida { avisos, basura, compartido, hz, _corriente: None })
     }
 
     fn avisar(&self, a: Aviso) {
@@ -124,15 +97,6 @@ impl Salida {
     }
 }
 
-/// Las configuraciones a intentar, en orden
-fn opciones(d: &Device) -> Vec<(StreamConfig, SampleFormat)> {
-    let fija = |hz| (StreamConfig { channels: 2, sample_rate: hz, buffer_size: BufferSize::Default }, SampleFormat::F32);
-    if cfg!(target_os = "android") {
-        return vec![fija(48000), fija(44100)];
-    }
-    d.default_output_config().map(|c| (c.config(), c.sample_format())).into_iter().chain([fija(48000), fija(44100)]).collect()
-}
-
 struct Hilo {
     motor: Motor,
     recibe: Receiver<Aviso>,
@@ -162,7 +126,7 @@ impl Hilo {
         }
     }
 
-    fn llenar<T: SizedSample + FromSample<f32>>(&mut self, sale: &mut [T], canales: usize) {
+    fn llenar<T: Sample + FromSample<f32>>(&mut self, sale: &mut [T], canales: usize) {
         self.c.bloque.store((sale.len() / canales) as u32, Relaxed);
         for parte in sale.chunks_mut(TROZO * canales) {
             let n = parte.len() / canales;
@@ -170,9 +134,9 @@ impl Hilo {
             for (i, marco) in parte.chunks_mut(canales).enumerate() {
                 let (l, r) = (self.izq[i], self.der[i]);
                 match marco {
-                    [uno] => *uno = T::from_sample((l + r) / 2.),
+                    [uno] => *uno = T::from_sample_((l + r) / 2.),
                     [a, b, resto @ ..] => {
-                        (*a, *b) = (T::from_sample(l), T::from_sample(r));
+                        (*a, *b) = (T::from_sample_(l), T::from_sample_(r));
                         resto.fill(T::EQUILIBRIUM);
                     }
                     [] => {}
@@ -195,10 +159,8 @@ mod pruebas {
     #[test]
     fn atiende_avisos_y_llena_cualquier_formato() {
         let p = Arc::new(demos::demo(0));
-        let (avisos, recibe) = sync_channel(8);
-        let (tira, basura) = sync_channel(8);
-        let c = Arc::new(Compartido::default());
-        let mut h = Hilo { motor: Motor::nuevo(48000, p.clone()), recibe, tira, c: c.clone(), izq: [0.; TROZO], der: [0.; TROZO] };
+        let (mut h, s) = Salida::partes(&p, 48000);
+        let (avisos, basura, c) = (s.avisos, s.basura, s.compartido);
         avisos.send(Aviso::Tocar(Que::Patron(1), 0)).unwrap();
         avisos.send(Aviso::Cambiar(p)).unwrap();
         h.atender(0);
