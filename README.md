@@ -49,7 +49,7 @@ Junto al botón de tocar, **P** repite el patrón actual y **C** toca la canció
 
 ## Cómo suena a 8 bits
 
-Todo se sintetiza en vivo con la Web Audio API, sin samples:
+Todo se sintetiza en vivo, sin samples, con un motor propio hecho en Rust:
 
 - El tono y el volumen se actualizan 60 veces por segundo, como en las consolas de la época.
 - La envolvente usa 4 bits: 15 niveles de volumen más el silencio.
@@ -58,12 +58,13 @@ Todo se sintetiza en vivo con la Web Audio API, sin samples:
 
 ## Archivos
 
-- `index.html`: la aplicación, en HTML, CSS y JavaScript. Solo las tipografías se cargan de Google Fonts; sin conexión se usan las del sistema.
+- `index.html`: las pantallas, en HTML, CSS y JavaScript. Solo las tipografías se cargan de Google Fonts; sin conexión se usan las del sistema.
 - `lib/lamejs.js`: el codificador de MP3. Se carga solo al exportar en ese formato.
-- `motor/`: el nuevo motor de sonido, en Rust, y `lib/motor.js`, ese motor listo para el navegador. Está en prueba: se elige en Configuración.
+- `motor/`: el motor, en Rust. Tiene los proyectos, las reglas de edición, el sonido y la exportación a WAV.
+- `lib/motor.js`: ese motor listo para el navegador. Se genera con `motor/web/armar.sh`.
 - `index-granate.html`: copia de una versión anterior con el diseño granate original.
 - `CHANGELOG.md`: qué cambió en cada versión.
 
 ## Licencia
 
-[MIT](LICENSE), salvo `lib/lamejs.js`, que es [lamejs](https://github.com/shijinyu/lamejs), basado en [LAME](https://lame.sourceforge.net), con licencia [LGPL 3.0](lib/LICENSE-lamejs.txt). El limitador del motor está adaptado de Chromium, con [licencia BSD](motor/LICENCIAS.txt).
+[MIT](LICENSE), salvo `lib/lamejs.js`, que es [lamejs](https://github.com/shijinyu/lamejs), basado en [LAME](https://lame.sourceforge.net), con licencia [LGPL 3.0](lib/LICENSE-lamejs.txt). El limitador del motor (`motor/` y `lib/motor.js`) está adaptado de Chromium, con [licencia BSD](motor/LICENCIAS.txt).

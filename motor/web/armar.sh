@@ -3,7 +3,8 @@
 # Necesita: rustup target add wasm32-unknown-unknown
 set -e
 cd "$(dirname "$0")"
-cargo build --release --target wasm32-unknown-unknown -p cartucho-web
+# Por tamaño y no por velocidad: suena igual de rápido y el archivo es más chico
+cargo build --config 'profile.release.opt-level="s"' --release --target wasm32-unknown-unknown -p cartucho-web
 python3 - <<'PY'
 import base64
 w = open('../target/wasm32-unknown-unknown/release/cartucho_web.wasm', 'rb').read()

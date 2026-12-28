@@ -141,3 +141,30 @@ fn cambia_de_cancion_a_patron_sin_perder_el_pulso() {
     // Todos los pasos duran lo mismo, también en los cambios
     assert!(cuando.windows(3).all(|w| (w[2] - 2 * w[1] + w[0]).abs() <= 2), "{cuando:?}");
 }
+
+#[test]
+fn el_metronomo_marca_los_beats_y_acentua_el_compas() {
+    let mut p = proyecto("aventura");
+    p.canales.iter_mut().for_each(|c| c.volumen = 0.);
+    p.bpm = 120.;
+    let mut m = Motor::nuevo(48000, Arc::new(p));
+    m.metronomo(true);
+    m.tocar(Que::Cancion, 0, true);
+    let mut suena = |n: usize| {
+        let mut a = [vec![0.; n], vec![0.; n]];
+        let [i, d] = &mut a;
+        m.llenar(i, d);
+        let cruces = a[0].windows(2).filter(|w| (w[0] < 0.) != (w[1] < 0.)).count();
+        (a[0].iter().fold(0f32, |x, v| x.max(v.abs())), cruces)
+    };
+    let mut tonos = vec![];
+    for _ in 0..8 {
+        // 60 ms de golpe y el resto del beat en silencio
+        let (fuerte, tono) = suena(2880);
+        assert!(fuerte > 0.02, "{fuerte}");
+        suena(1920);
+        assert!(suena(24000 - 4800).0 < 0.002);
+        tonos.push(tono);
+    }
+    assert!(tonos[0] > tonos[1] && tonos[4] > tonos[3] && tonos[1] == tonos[2], "{tonos:?}");
+}

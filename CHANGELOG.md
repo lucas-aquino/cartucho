@@ -2,7 +2,7 @@
 
 ## En desarrollo
 
-- Motor de sonido nuevo, hecho en Rust y en prueba. Se elige en Configuración; el actual sigue siendo el normal.
+- Motor nuevo, hecho en Rust. Se encarga del sonido, las reglas de edición, el deshacer y la exportación a WAV, y reemplaza al anterior.
 - Las melodías se ven en miniatura en el channel rack y en los bloques de la canción. Al tocarlas en el rack se abren en el piano roll.
 - Los bloques de la canción muestran el nombre del patrón.
 - Al pegar notas, el patrón se alarga para que entren todas completas.

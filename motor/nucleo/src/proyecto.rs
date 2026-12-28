@@ -3,10 +3,13 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
+use std::sync::Arc;
 
 pub const MAX_CANALES: usize = 16;
 pub const MAX_PATRONES: usize = 64;
 /// 64 compases
+/// Hasta dónde llega la canción
+pub const MAX_BEATS: usize = 1024;
 pub const MAX_PASOS: usize = 1024;
 pub const MAX_TRACKS: usize = 16;
 pub const NOTA_MIN: f64 = 24.;
@@ -33,7 +36,7 @@ impl Onda {
         ("noise", Onda::Ruido),
         ("metal", Onda::Metal),
     ];
-    fn de(s: &str) -> Option<Onda> {
+    pub fn de(s: &str) -> Option<Onda> {
         Self::CLAVES.iter().find(|x| x.0 == s).map(|x| x.1)
     }
     pub fn clave(self) -> &'static str {
@@ -60,7 +63,7 @@ impl Arpegio {
         ("sus", Arpegio::Suspendido, &[0., 5., 7.]),
         ("sept", Arpegio::Septima, &[0., 4., 7., 10.]),
     ];
-    fn de(s: &str) -> Option<Arpegio> {
+    pub fn de(s: &str) -> Option<Arpegio> {
         Self::TODOS.iter().find(|x| x.0 == s).map(|x| x.1)
     }
     pub fn clave(self) -> &'static str {
@@ -134,7 +137,18 @@ impl Patron {
     pub fn poner(&mut self, canal: usize, notas: Vec<Nota>) {
         self.notas[canal] = ordenar(notas);
     }
-    fn vacio(&self) -> bool {
+    pub fn nuevo(nombre: String, canales: usize) -> Patron {
+        Patron { nombre, largo: 8, bucle: vec![false; canales], notas: vec![vec![]; canales] }
+    }
+    pub fn agregar_canal(&mut self, notas: Vec<Nota>, bucle: bool) {
+        self.notas.push(notas);
+        self.bucle.push(bucle);
+    }
+    pub fn quitar_canal(&mut self, canal: usize) {
+        self.notas.remove(canal);
+        self.bucle.remove(canal);
+    }
+    pub fn vacio(&self) -> bool {
         self.notas.iter().all(|n| n.is_empty())
     }
 }
@@ -162,7 +176,8 @@ pub struct Proyecto {
     pub master: f64,
     pub modo_cancion: bool,
     pub canales: Vec<Canal>,
-    pub patrones: Vec<Patron>,
+    /// Compartidos: copiar un proyecto no copia sus notas, así que guardar el historial es barato
+    pub patrones: Vec<Arc<Patron>>,
 }
 
 #[derive(Debug)]
@@ -353,13 +368,13 @@ impl Proyecto {
         let bloques: Vec<Bloque> = match campo(o, "clips").as_array() {
             Some(a) => a
                 .iter()
-                .take(600)
+                .take(MAX_TRACKS * MAX_BEATS)
                 .filter_map(|c| {
                     let patron = indice(campo(c, "p")).filter(|p| *p < cuantos)?;
                     Some(Bloque {
                         track: entero(campo(c, "t"), 0., 15., 0.),
-                        inicio: entero(campo(c, "s"), 0., 1008., 0.),
-                        largo: entero(campo(c, "l"), 1., 256., 4.),
+                        inicio: entero(campo(c, "s"), 0., (MAX_BEATS - 1) as f64, 0.),
+                        largo: entero(campo(c, "l"), 1., MAX_BEATS as f64, 4.),
                         patron,
                         desde: entero(campo(c, "o"), 0., (MAX_PASOS / 4 - 1) as f64, 0.),
                     })
@@ -409,41 +424,24 @@ impl Proyecto {
             master: numero(campo(o, "master"), 0., 1., 0.7),
             modo_cancion: campo(o, "mode").as_str() == Some("song"),
             canales,
-            patrones,
+            patrones: patrones.into_iter().map(Arc::new).collect(),
         })
     }
 
     // ---------- Escritura ----------
 
     pub fn a_valor(&self) -> Value {
-        // Los enteros van sin decimales, como los escribe la versión web
-        let n = |x: f64| if x.fract() == 0. { json!(x as i64) } else { json!(x) };
-        let canal = |c: &Canal| {
-            let osc: Vec<Value> = c
-                .osciladores
-                .iter()
-                .map(|o| {
-                    json!({"on": o.encendido, "wave": o.onda.clave(), "vol": n(o.volumen), "semi": n(o.semitonos), "fine": n(o.fino),
-                        "attack": n(o.ataque), "decay": n(o.caida), "sus": n(o.sostenido), "release": n(o.liberacion),
-                        "slide": n(o.barrido), "vib": n(o.vibrato), "arp": o.arpegio.clave()})
-                })
-                .collect();
-            json!({"name": c.nombre, "osc": osc, "base": c.base, "pan": n(c.paneo), "vol": n(c.volumen), "mute": c.silencio, "solo": c.solo})
-        };
-        let pasos = |notas: &Vec<Nota>| {
-            let mut d = vec![Value::Null; notas.last().map_or(0, |x| x.paso + 1).max(8)];
-            for x in notas {
-                let v = json!([x.tono, n(x.fuerza), x.largo]);
-                match &mut d[x.paso] {
-                    Value::Array(a) if a.len() == 3 => a.push(json!([v])),
-                    Value::Array(a) => a[3].as_array_mut().unwrap().push(v),
-                    vacio => *vacio = v,
-                }
-            }
-            d
-        };
-        let patron =
-            |p: &Patron| json!({"name": p.nombre, "len": p.largo, "lp": p.bucle, "d": p.notas.iter().map(pasos).collect::<Vec<_>>()});
+        let mut o = self.generales();
+        o.insert("pats".into(), self.patrones.iter().map(|p| Value::Object(p.a_mapa())).collect());
+        Value::Object(o)
+    }
+
+    pub fn a_json(&self) -> String {
+        self.a_valor().to_string()
+    }
+
+    /// Todo menos los patrones
+    pub(crate) fn generales(&self) -> Map<String, Value> {
         let mut o = Map::new();
         o.insert("v".into(), json!(4));
         o.insert("name".into(), json!(self.nombre));
@@ -454,16 +452,59 @@ impl Proyecto {
             "clips".into(),
             self.bloques.iter().map(|c| json!({"t": c.track, "s": c.inicio, "l": c.largo, "p": c.patron, "o": c.desde})).collect(),
         );
-        o.insert("bpm".into(), n(self.bpm));
-        o.insert("swing".into(), n(self.swing));
-        o.insert("master".into(), n(self.master));
+        o.insert("bpm".into(), numero_json(self.bpm));
+        o.insert("swing".into(), numero_json(self.swing));
+        o.insert("master".into(), numero_json(self.master));
         o.insert("mode".into(), json!(if self.modo_cancion { "song" } else { "pat" }));
-        o.insert("ch".into(), self.canales.iter().map(canal).collect());
-        o.insert("pats".into(), self.patrones.iter().map(patron).collect());
-        Value::Object(o)
+        o.insert("ch".into(), self.canales.iter().map(Canal::a_valor).collect());
+        o
     }
+}
 
-    pub fn a_json(&self) -> String {
-        self.a_valor().to_string()
+/// Los enteros van sin decimales, como los escribe la versión web
+fn numero_json(x: f64) -> Value {
+    if x.fract() == 0. {
+        json!(x as i64)
+    } else {
+        json!(x)
+    }
+}
+
+impl Canal {
+    fn a_valor(&self) -> Value {
+        let n = numero_json;
+        let osc: Vec<Value> = self
+            .osciladores
+            .iter()
+            .map(|o| {
+                json!({"on": o.encendido, "wave": o.onda.clave(), "vol": n(o.volumen), "semi": n(o.semitonos), "fine": n(o.fino),
+                    "attack": n(o.ataque), "decay": n(o.caida), "sus": n(o.sostenido), "release": n(o.liberacion),
+                    "slide": n(o.barrido), "vib": n(o.vibrato), "arp": o.arpegio.clave()})
+            })
+            .collect();
+        json!({"name": self.nombre, "osc": osc, "base": self.base, "pan": n(self.paneo), "vol": n(self.volumen), "mute": self.silencio, "solo": self.solo})
+    }
+}
+
+impl Patron {
+    pub(crate) fn a_mapa(&self) -> Map<String, Value> {
+        let pasos = |notas: &Vec<Nota>| {
+            let mut d = vec![Value::Null; notas.last().map_or(0, |x| x.paso + 1).max(8)];
+            for x in notas {
+                let v = json!([x.tono, numero_json(x.fuerza), x.largo]);
+                match &mut d[x.paso] {
+                    Value::Array(a) if a.len() == 3 => a.push(json!([v])),
+                    Value::Array(a) => a[3].as_array_mut().unwrap().push(v),
+                    vacio => *vacio = v,
+                }
+            }
+            d
+        };
+        let mut o = Map::new();
+        o.insert("name".into(), json!(self.nombre));
+        o.insert("len".into(), json!(self.largo));
+        o.insert("lp".into(), json!(self.bucle));
+        o.insert("d".into(), self.notas.iter().map(pasos).collect());
+        o
     }
 }
