@@ -1,6 +1,6 @@
 # Motor de Cartucho
 
-El sonido y el secuenciador de Cartucho en Rust, sin pantalla. La versión web todavía usa su propio motor: este la va a reemplazar, y es el mismo que usará la app.
+El sonido y el secuenciador de Cartucho en Rust, sin pantalla. En la web se elige en Configuración, Motor de sonido, mientras está en prueba. Es el mismo que usará la app.
 
 ## Partes
 
@@ -20,6 +20,23 @@ Un front crea un `Motor`, le da órdenes (`tocar`, `parar`, `probar`, `cambiar`)
 cargo run --release -- proyecto.json cancion.wav   # exporta un proyecto
 cargo test --release                               # corre las pruebas
 ```
+
+## En la web
+
+`web/` compila el motor a WebAssembly y arma `lib/motor.js`, que se carga solo si se elige el motor nuevo:
+
+```sh
+rustup target add wasm32-unknown-unknown
+./web/armar.sh
+```
+
+El motor corre en el hilo de audio. La página traduce el proyecto a un formato compacto, que es la parte lenta, y se lo manda en cada cambio. El motor avisa qué paso suena y el nivel de cada canal.
+
+## Lo que viene
+
+- **Edición y deshacer** dentro del motor, para que todos los fronts compartan las reglas.
+- **Efectos en el mixer:** una cadena por canal y otra en el master, en `sonido/mezcla.rs`, entre el volumen y el limitador. Se guardarían en el proyecto.
+- **VST en escritorio:** un tipo más de efecto o instrumento, solo en el adaptador de escritorio. El navegador no puede cargarlos, así que un proyecto que los use tiene que poder abrirse igual sin ellos.
 
 ## Comparación con la web
 

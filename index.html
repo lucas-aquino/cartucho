@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es" data-skin="negro"><head><meta charset="utf-8">
 <title>Cartucho</title>
+<meta name="claude:search" content="Cartucho es un secuenciador de música de 8 bits. Tiene channel rack, mixer, piano roll, canción por tracks, osciladores con ADSR y exportación a MP3 y WAV. Fondo negro con rojo, dorado y crema. También: chiptune, beat maker, groovebox, FL Studio en el navegador.">
 <meta name="claude:search" content="Cartucho es un secuenciador por pasos tipo channel rack de FL Studio con sonidos chiptune de 8 bits. Se encienden pasos por canal, se escriben melodías en un piano roll, se suman hasta 3 osciladores por canal, cada uno con su propio gráfico ADSR, se mezclan los canales en un mixer con faders, se ordenan los patrones en tracks para armar la canción y se exporta a MP3 o WAV. Una barra flotante cambia entre inicio con los proyectos guardados, rack, piano roll, canción, exportar y configuración. Diseño moderno en negro con rojo y dorado, o un tema granate retro que se elige arriba, con los controles de tocar en una barra que se queda fija al bajar y un visualizador que cambia al tocarlo. También: caja de ritmos, drum machine, tracker NES.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath fill=%22%237d1a2d%22 d=%22M12 38h24v7H12z%22/%3E%3Cpath fill=%22%23f0b429%22 d=%22M15 39h3v6h-3zM20 39h3v6h-3zM25 39h3v6h-3zM30 39h3v6h-3z%22/%3E%3Cpath fill=%22%23c42f49%22 d=%22M8 3h32a3 3 0 0 1 3 3v28a3 3 0 0 1-3 3h-2v3H10v-3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z%22/%3E%3Cpath fill=%22%23e8566d%22 d=%22M8 3h32a3 3 0 0 1 3 3v1H5V6a3 3 0 0 1 3-3z%22/%3E%3Cpath fill=%22%237d1a2d%22 d=%22M14 6.5h20V8H14zM14 9.5h20V11H14z%22/%3E%3Cpath fill=%22%23f7ebe0%22 d=%22M11 14h26a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 37 32H11a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 11 14z%22/%3E%3Cpath fill=%22none%22 stroke=%22%231b0a0d%22 stroke-width=%222.6%22 d=%22M13 27v-8h5.5v8H24v-8h5.5v8H35v-8%22/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -207,6 +208,7 @@ body:is([data-tab=piano],[data-tab=cancion]) #msg,body:not([data-tab=inicio]) #l
 <section aria-labelledby="hUs"><h2 id="hUs">Usuario</h2>
 <div class="f"><label for="uName">Tu nombre</label><input id="uName" type="text" maxlength="40" autocomplete="off" placeholder="Va como artista en el MP3"></div>
 <div class="f"><label for="skin">Tema</label><select id="skin"><option value="negro">Negro</option><option value="granate">Granate</option></select></div>
+<div class="f"><label for="uMotor">Motor de sonido</label><select id="uMotor"><option value="web">Actual</option><option value="rust">Nuevo (en prueba)</option></select></div>
 <div class="f"><label for="uViz">Visualizador</label><select id="uViz"></select></div>
 <div class="f"><label for="follow">Seguir la música en el rack</label><input id="follow" type="checkbox" checked></div></section>
 <section aria-labelledby="hPr"><h2 id="hPr">Proyecto</h2>
@@ -347,7 +349,7 @@ const tables=c=>{let t=cache.get(c);if(t)return t;t={};
  for(const [w,tap,n] of [['noise',1,32767],['metal',6,93]]){const rep=Math.ceil(2000/n),b=c.createBuffer(1,n*4*rep,c.sampleRate),d=b.getChannelData(0);let r=1;for(let i=0;i<n;i++){const f=(r^(r>>tap))&1;r=(r>>1)|(f<<14);for(let q=0;q<rep;q++)d.fill(r&1?.8:-.8,(q*n+i)*4,(q*n+i)*4+4)}t[w]=b}
  cache.set(c,t);return t};
 const makeRig=c=>{const m=c.createGain(),l=c.createDynamicsCompressor(),an=c.createAnalyser();l.threshold.value=-8;l.ratio.value=12;l.attack.value=.002;l.release.value=.1;an.fftSize=1024;an.minDecibels=-80;an.maxDecibels=-8;an.smoothingTimeConstant=.55;m.connect(l);l.connect(an);an.connect(c.destination);return{c,m,an,n:[],v:[]}};
-const mix=(r)=>{r.m.gain.value=S.master*1.2;S.ch.forEach((c,i)=>{let x=r.n[i];if(!x){x=r.n[i]={g:r.c.createGain(),p:r.c.createStereoPanner()};x.g.connect(x.p);if(r==rig){x.a=r.c.createAnalyser();x.a.fftSize=1024;x.g.connect(x.a)}x.p.connect(r.m)}x.g.gain.value=c.vol*c.vol;x.p.pan.value=c.pan})};
+const mix=(r)=>{if(r==rig&&MN)return sync();r.m.gain.value=S.master*1.2;S.ch.forEach((c,i)=>{let x=r.n[i];if(!x){x=r.n[i]={g:r.c.createGain(),p:r.c.createStereoPanner()};x.g.connect(x.p);if(r==rig){x.a=r.c.createAnalyser();x.a.fftSize=1024;x.g.connect(x.a)}x.p.connect(r.m)}x.g.gain.value=c.vol*c.vol;x.p.pan.value=c.pan})};
 const hz=n=>440*2**((n-69)/12);
 // ADSR: con sostenido 0 el sonido es un golpe (ataque y caída completos, dure lo que dure la nota)
 const held=(c,s)=>s<c.attack?s/c.attack:c.sus+(1-c.sus)*Math.max(0,1-(s-c.attack)/c.decay);
@@ -366,7 +368,27 @@ const note=(r,i,[n,v,len],t,sd,slot=i,t0=t)=>{const c=r.c,T=tables(c),gate=len*s
   m.gain.setValueAtTime(0,t+dur);o.connect(m);m.connect(g);o.start(t);o.stop(t+dur+.01);os.push(o);end=Math.max(end,t+dur)}
  g.connect(r.n[i].g);live.push({os,g,end,n,off:t0+len*sd});r.v[slot]=live};
 const on=i=>RO&&RS?i==sel:S.ch.some(c=>c.solo)?S.ch[i].solo:!S.ch[i].mute;
-const audio=()=>{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();rig=makeRig(ac)}if(ac.state!='running')ac.resume();mix(rig)};
+const card=()=>{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();rig=makeRig(ac)}};
+const audio=()=>{card();if(ac.state!='running')ac.resume();if(!playing)MN=motorR?nodeR:null;mix(rig)};
+// Archivos que se cargan solo cuando hacen falta
+const fetchJS=(src,has)=>has()?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=()=>has()?ok():no();s.onerror=()=>{s.remove();no()};document.head.append(s)});
+
+/* ---------- Motor nuevo, en Rust ---------- */
+// motorR: si se eligió. nodeR: su nodo de audio, cuando ya cargó. MN: el nodo que está en uso, o null si suena el actual.
+// Corre en el hilo de audio: aquí solo se le mandan los cambios y se reciben los pasos y los niveles
+let motorR=LS.get('rack8motor')=='rust',nodeR=null,MN=null,sent={},take=0,jumpTo=-1,peaks=null;
+const libR=()=>fetchJS('lib/motor.js',()=>self.motorCartucho);
+const sync=()=>{const o={},w=songOn()?-1:cur,P=RO&&RS?{...S,ch:S.ch.map((c,i)=>({...c,solo:i==sel}))}:S,j=JSON.stringify(P);
+ if(j!==sent.j){sent.j=j;const b=self.motorCartucho.traducir(j);if(b)o.proyecto=b}if(met!==sent.met)o.metronomo=sent.met=met;if(playing&&w!==sent.w){sent.w=w;o.seguir=[w,jumpTo]}jumpTo=-1;
+ for(const _ in o)return MN.port.postMessage(o)};
+const playR=()=>{q=[];sent.w=songOn()?-1:cur;sync();MN.port.postMessage({toma:++take,tocar:[sent.w,step]})};
+const heardR=({data:d})=>{if(d.niveles){peaks=peaks?peaks.map((x,i)=>Math.max(x,d.niveles[i])):d.niveles;return}
+ if(!playing||!MN||d.toma!=take||d.que>=S.pats.length)return;const song=d.que<0;step=(d.paso+1)%(song?total():S.pats[d.que].len);q.push(song?{t:d.t,a:d.paso,on:active(d.paso)}:{t:d.t,p:d.que,s:d.paso})};
+const failR=()=>{if(MN&&playing)toggle();MN=nodeR=null;motorR=false;$('uMotor').value='web';LS.del('rack8motor');say('El motor nuevo no funciona aquí. Vuelve el actual.')};
+const loadR=async()=>{if(nodeR||!motorR)return;try{await libR();card();const n=await self.motorCartucho.nodo(ac);n.onprocessorerror=failR;n.port.onmessage=heardR;n.connect(rig.an);sent={};nodeR=n}catch(e){failR()}};
+const mixdownR=async(song,rate)=>{const j=JSON.stringify(S),b=song?-1:cur,L=Math.ceil(((song?total():S.pats[cur].len)*15/S.bpm+3.2)*rate),a=[new Float32Array(L),new Float32Array(L)];await libR();
+ const m=self.motorCartucho.abrir(rate);if(!m.proyecto(self.motorCartucho.traducir(j)))throw 0;m.x.tocar(b,0,0);let t=performance.now();
+ for(let i=0;i<L;i+=4096){m.llenar(Math.min(4096,L-i)).forEach((v,k)=>a[k].set(v,i));if(performance.now()-t>30){await new Promise(r=>setTimeout(r));t=performance.now()}}return a};
 // Hay melodía si el instrumento tiene acordes, notas largas o más de una altura: eso se hace en el piano roll
 const tune=(P,i)=>{const a=flat(P.d[i]);return a.length>1&&a.some(o=>o.n!=a[0].n)||a.some(o=>o.l>1)};
 // Notas de un instrumento con las repeticiones de su loop (e)
@@ -377,8 +399,8 @@ const thumb=(P,i,N)=>{const a=notes(P,i),[lo,hi]=span(a),h=36,H=(h-6)/(hi-lo+1),
  for(let s=4;s<N;s+=8)q+=R(s,0,4,h,'k');a.forEach(o=>q+=R(o.s+.05,3+(hi-o.n+.5)*H-bh/2,Math.max(.5,Math.min(o.l,N-o.s)-.15),+bh.toFixed(2),o.e?'n e':'n'));
  q+=R(P.len,0,N-P.len,h,'z');for(let s=16;s<N;s+=16)q+=R(s-.06,0,.12,h,'c');return`<svg viewBox="0 0 ${N} ${h}" preserveAspectRatio="none" aria-hidden="true">${q}</svg><i></i>`};
 const beat=(r,p,s,t,sd,room=99)=>{const at=t+(s%2?S.swing*sd*.5:0);S.ch.forEach((_,i)=>{const x=on(i)&&heardAt(S.pats[p],i,s);if(x)for(const[n,v,l]of[x,...(x[3]||[])])note(r,i,[n,v,Math.min(l,S.pats[p].len-s,room)],at,sd,i,t)})};
-const hit=(i,n,v=1)=>{audio();note(rig,i,[n,v,2],ac.currentTime+.01,.12,99)};
-const demoHit=()=>{const c=S.ch[sel];audio();note(rig,sel,[c.base,1,1],ac.currentTime+.01,tonal(c)?clamp(Math.max(...c.osc.filter(o=>o.on).map(o=>o.attack+o.decay))+.15,.25,1.5):.12)};
+const hit=(i,n,v=1)=>{audio();if(MN)return MN.port.postMessage({probar:[i,n,v,.24]});note(rig,i,[n,v,2],ac.currentTime+.01,.12,99)};
+const demoHit=()=>{const c=S.ch[sel],len=tonal(c)?clamp(Math.max(...c.osc.filter(o=>o.on).map(o=>o.attack+o.decay))+.15,.25,1.5):.12;audio();if(MN)return MN.port.postMessage({probar:[sel,c.base,1,len]});note(rig,sel,[c.base,1,1],ac.currentTime+.01,len)};
 // Metrónomo: el sonido va aparte de los canales, así que no sale en el WAV
 let met=false;
 const tock=(t,strong)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=strong?2093:1397;g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g);g.connect(rig.m);o.start(t);o.stop(t+.06)};
@@ -391,12 +413,12 @@ const tick=()=>{const ahead=document.hidden?1.5:.12;if(next<ac.currentTime-.3)ne
   const on=song?active(step):[{p:cur,s:step}];on.forEach(c=>beat(rig,c.p,c.s,next,sd,c.room));if(met&&step%4==0)tock(next,step%16==0);
   q.push(song?{t:next,a:step,on}:{t:next,p:cur,s:step});next+=sd;step=(step+1)%all}};
 // Al pasar de canción a patrón, o al revés, cada uno sigue por donde iba
-let back=0;const swap=f=>{const was=songOn();f();if(playing&&was!=songOn()){if(was){back=step;step%=S.pats[cur].len}else step=back}};
-const hush=()=>{rig.v.forEach(l=>l&&l.forEach(o=>mute(o,ac.currentTime)));rig.v=[];q=[]};
+let back=0;const swap=f=>{const was=songOn();f();if(playing&&was!=songOn()){if(was){back=step;step%=S.pats[cur].len}else{step=back;jumpTo=back}}};
+const hush=()=>{if(MN){q=[];return MN.port.postMessage({parar:true})}rig.v.forEach(l=>l&&l.forEach(o=>mute(o,ac.currentTime)));rig.v=[];q=[]};
 // Lleva la reproducción a otro paso
-const seek=s=>{if(!playing)return;hush();step=s;next=ac.currentTime+.04;tick()};
+const seek=s=>{if(!playing)return;hush();step=s;if(MN)return playR();next=ac.currentTime+.04;tick()};
 const toggle=()=>{if(playing){playing=held1=still=false;clearInterval(timer);hush();now=null;step=0}
- else{audio();playing=true;back=0;step=RO?ins:SO?ins*4:0;next=ac.currentTime+.08;tick();timer=setInterval(tick,25)}paint()};
+ else{audio();playing=true;back=0;step=RO?ins:SO?ins*4:0;if(MN)playR();else{next=ac.currentTime+.08;tick();timer=setInterval(tick,25)}}paint()};
 
 /* ---------- Rack ---------- */
 const barOf=(m,b)=>{const o=m.scrollWidth-m.clientWidth,full=o<2,w=full?100:Math.max(12,m.clientWidth/m.scrollWidth*100),p=full?0:clamp(m.scrollLeft/o,0,1);b.classList.toggle('full',full);b.firstChild.style.width=w+'%';b.firstChild.style.marginLeft=p*(100-w)+'%';b.ariaValueNow=Math.round(p*100)},bar=()=>{barOf($('mix'),$('sb'));barOf($('rack'),$('rb'))};
@@ -670,7 +692,7 @@ D.addEventListener('keyup',e=>{if(e.key==' ')e.preventDefault()});
 /* ---------- Botones ---------- */
 const click=(o)=>{for(const k in o)$(k).onclick=o[k]};
 const view=p=>{cur=p;fit();paint()};
-click({play:toggle,met(){met=!met;count();say(met?'Metrónomo encendido':'Metrónomo apagado')},mode(){swap(()=>{S.mode=S.mode=='pat'?'song':'pat'});commit()},undo(){jump(-1)},redo(){jump(1)},
+click({play:toggle,met(){met=!met;if(MN)sync();count();say(met?'Metrónomo encendido':'Metrónomo apagado')},mode(){swap(()=>{S.mode=S.mode=='pat'?'song':'pat'});commit()},undo(){jump(-1)},redo(){jump(1)},
  loop(){const P=S.pats[cur];P.lp[sel]=!P.lp[sel];commit(true)},
  patA(){let n=S.pats.length;while(S.pats.some(p=>p.name==pname(n)))n++;S.pats.push({name:pname(n),len:8,lp:S.ch.map(()=>false),d:S.ch.map(()=>pack([]))});if(playing&&S.mode=='song')still=true;cur=S.pats.length-1;fit();commit(true)},
  patN(){const i=$('patI');if(!i.hidden)return i.blur();i.value=S.pats[cur].name;i.p=cur;i.hidden=false;$('patS').hidden=true;i.focus();i.select()},
@@ -707,6 +729,7 @@ click({pNew(){load({...demo(3),name:unused('Proyecto 1')},newId());go('rack')},p
 $('pName').onchange=e=>{S.name=e.target.value.trim()||S.name;commit(true);e.target.value=S.name};
 $('pBpm').onchange=e=>{S.bpm=clamp(Math.round(+e.target.value)||S.bpm,40,260);commit(true);e.target.value=S.bpm};
 $('uName').value=LS.get('rack8user')||'';$('uName').onchange=e=>LS.set('rack8user',e.target.value.trim());
+$('uMotor').value=motorR?'rust':'web';$('uMotor').onchange=e=>{if(playing)toggle();motorR=e.target.value=='rust';LS.set('rack8motor',e.target.value);loadR()};loadR();
 $('follow').checked=LS.get('rack8follow')!='no';$('follow').onchange=e=>LS.set('rack8follow',e.target.checked?'si':'no');
 $('skin').value=skin;$('skin').onchange=e=>{skin=e.target.value;document.documentElement.dataset.skin=skin;try{localStorage.setItem('rack8skin',skin)}catch(x){}paint();e.target.blur()};
 $('bpm').ariaLabel='Tempo en BPM';$('bpm').onchange=e=>{S.bpm=num(parseFloat(e.target.value),40,260,S.bpm);e.target.value=S.bpm;commit()};
@@ -729,7 +752,7 @@ const wavFile=(a,rate=44100,bits=16)=>{const N=a.length,L=a[0].length,B=bits/8,s
 // Título, artista y BPM dentro del MP3 (ID3v2.3, texto UTF-16)
 const id3=o=>{const fr=Object.entries(o).filter(x=>x[1]).map(([k,v])=>{const s=String(v),b=new Uint8Array(13+s.length*2),d=new DataView(b.buffer);[...k].forEach((c,i)=>b[i]=c.charCodeAt(0));d.setUint32(4,3+s.length*2);b[10]=1;b[11]=255;b[12]=254;for(let i=0;i<s.length;i++)d.setUint16(13+i*2,s.charCodeAt(i),true);return b}),n=fr.reduce((a,b)=>a+b.length,0);return[new Uint8Array([73,68,51,3,0,0,n>>21&127,n>>14&127,n>>7&127,n&127]),...fr]};
 // El codificador va en su propio archivo y se carga solo al exportar un MP3
-const lame=()=>self.lamejs?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/lamejs.js';s.onload=()=>self.lamejs?ok():no();s.onerror=()=>{s.remove();no()};document.head.append(s)});
+const lame=()=>fetchJS('lib/lamejs.js',()=>self.lamejs);
 const mp3File=async(a,rate,kbps,tell)=>{const e=new self.lamejs.Mp3Encoder(a.length,rate,kbps),out=id3({TIT2:S.name,TPE1:$('uName').value.trim(),TBPM:S.bpm}),L=a[0].length,Q=1152*60;
  for(let i=0;i<L;i+=Q){const b=a.map(x=>Int16Array.from(x.subarray(i,i+Q),v=>clamp(v,-1,1)*32767)),m=e.encodeBuffer(...b);if(m.length)out.push(new Uint8Array(m));tell(Math.min(1,(i+Q)/L));await new Promise(r=>setTimeout(r))}
  const m=e.flush();if(m.length)out.push(new Uint8Array(m));return new Blob(out,{type:'audio/mpeg'})};
@@ -742,7 +765,7 @@ const expo=()=>{if(xFor!=pid+S.name){xFor=pid+S.name;$('xName').value=S.name}
 $('xOpt').onclick=e=>{const b=e.target.closest('button');if(!b||busyX)return;const{k,v}=b.dataset;X[k]=typeof X[k]=='number'?+v:v;LS.set('rack8exp',JSON.stringify(X));expo();$('xOpt').querySelector(`[data-k=${k}][data-v="${v}"]`).focus()};
 // Sin argumentos: el WAV completo del modo elegido
 self.rackRender=async()=>wavFile(await mixdown());
-const makeFile=async tell=>{if(X.fmt=='json')return new Blob([JSON.stringify(S)],{type:'application/json'});if(X.fmt=='mp3')await lame();let a=trim(await mixdown(X.what=='song',X.rate));if(X.ch==1)a=[a[0].map((v,i)=>(v+a[1][i])/2)];return X.fmt=='mp3'?mp3File(a,X.rate,X.kbps,tell):wavFile(a,X.rate,X.bits)};
+const makeFile=async tell=>{if(X.fmt=='json')return new Blob([JSON.stringify(S)],{type:'application/json'});if(X.fmt=='mp3')await lame();let a=trim(await(motorR?mixdownR(X.what=='song',X.rate).catch(()=>mixdown(X.what=='song',X.rate)):mixdown(X.what=='song',X.rate)));if(X.ch==1)a=[a[0].map((v,i)=>(v+a[1][i])/2)];return X.fmt=='mp3'?mp3File(a,X.rate,X.kbps,tell):wavFile(a,X.rate,X.bits)};
 self.rackFile=makeFile;
 // Fuera de claude.ai no existe esa función: el navegador descarga el archivo directamente
 const direct={save({filename,data}){const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),1e4)}};
@@ -773,7 +796,7 @@ const VIEW=[
  (x,w,h)=>{const n=S.ch.length,s=w/n;for(let i=0;i<n;i++){const v=calm.matches?0:lv[i]||0,y=Math.max(2,v*(h-4));x.fillStyle=i==sel?K('#f0b429'):K('#e8405c');x.fillRect(i*s+1,h-y,Math.max(1,s-2),y)}}];
 const spec=()=>{const[x,w,h]=size(SP);if(w<4)return;x.clearRect(0,0,w,h);VIEW[vz](x,w,h,ac&&!calm.matches)};
 const lv=[];
-const meters=()=>{if(!rig)return;document.querySelectorAll('.strip').forEach(x=>{const i=x.id?'m':+x.dataset.i,a=x.id?rig.an:rig.n[i]?.a;if(!a)return;a.getByteTimeDomainData(buf);let m=0;for(let k=0;k<1024;k++)m=Math.max(m,Math.abs(buf[k]-128));const o=lv[i]||0;lv[i]=Math.max(Math.min(1,Math.sqrt(m/128)*1.1),o-.03);if(lv[i]<.1&&m<2)lv[i]=0;if(lv[i]!==o)x.querySelector('.mt i').style.transform=`scaleY(${lv[i]})`})};
+const meters=()=>{if(!rig)return;document.querySelectorAll('.strip').forEach(x=>{const i=x.id?'m':+x.dataset.i,a=x.id?rig.an:rig.n[i]?.a;if(!a&&!MN)return;let m=0;if(MN&&!x.id)m=(peaks?.[i]||0)*128;else a.getByteTimeDomainData(buf);if(!MN||x.id)for(let k=0;k<1024;k++)m=Math.max(m,Math.abs(buf[k]-128));const o=lv[i]||0;lv[i]=Math.max(Math.min(1,Math.sqrt(m/128)*1.1),o-.03);if(lv[i]<.1&&m<2)lv[i]=0;if(lv[i]!==o)x.querySelector('.mt i').style.transform=`scaleY(${lv[i]})`});peaks=null};
 const frame=()=>{if(playing){let m=null;while(q.length&&q[0].t<=ac.currentTime)m=q.shift();if(m&&(m.p>=S.pats.length||m.on?.some(c=>c.p>=S.pats.length)))m=null;if(m){
  if(m.on){const h=m.on.find(c=>c.p==cur)||m.on[0];m.p=h?h.p:-1;m.s=h?h.s:-1}const was=now;now=m;
  if(m.on&&!RO&&!SO&&$('follow').checked&&!still&&m.p>=0&&m.p!=cur&&!pen){cur=m.p;paint()}

@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["nucleo", "cli"]
+members = ["nucleo", "cli", "web"]
+default-members = ["nucleo", "cli"]
 
 [workspace.package]
 version = "0.0.1"
@@ -11,3 +12,4 @@ repository = "https://github.com/lucas-aquino/cartucho"
 [profile.release]
 lto = true
 codegen-units = 1
+strip = true

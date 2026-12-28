@@ -86,13 +86,14 @@ fn da_igual_de_a_cuantas_muestras_se_pida() {
 fn repite_para_y_avisa_el_paso() {
     let mut m = Motor::nuevo(44100, Arc::new(proyecto("aventura")));
     let (mut l, mut r) = (vec![0.; 441], vec![0.; 441]);
-    assert!(m.en_silencio() && m.paso().is_none());
+    assert!(m.en_silencio() && m.pulso().is_none());
     m.tocar(Que::Patron(0), 14, true);
     let mut vistos = vec![];
     for _ in 0..60 {
         m.llenar(&mut l, &mut r);
-        if m.paso() != vistos.last().copied() {
-            vistos.extend(m.paso());
+        let paso = m.pulso().map(|p| p.paso);
+        if paso != vistos.last().copied() {
+            vistos.extend(paso);
         }
     }
     assert_eq!(vistos[..4], [14, 15, 0, 1]);
@@ -114,4 +115,29 @@ fn el_wav_tiene_el_formato_correcto() {
         let w = wav(&a, 48000, bits);
         assert_eq!((&w[..4], &w[8..16], w.len()), (&b"RIFF"[..], &b"WAVEfmt "[..], 44 + a[0].len() * 2 * b));
     }
+}
+
+#[test]
+fn cambia_de_cancion_a_patron_sin_perder_el_pulso() {
+    let mut m = Motor::nuevo(44100, Arc::new(proyecto("aventura")));
+    let (mut l, mut r) = ([0.; 64], [0.; 64]);
+    m.tocar(Que::Cancion, 20, true);
+    let (mut vistos, mut cuando, mut cuenta) = (vec![], vec![], 0);
+    for i in 0..3000 {
+        m.llenar(&mut l, &mut r);
+        if let Some(p) = m.pulso().filter(|p| p.cuenta != cuenta) {
+            cuenta = p.cuenta;
+            vistos.push((p.que, p.paso));
+            cuando.push(i as i64);
+            match vistos.len() {
+                2 => m.seguir(Que::Patron(1), None),
+                4 => m.seguir(Que::Cancion, Some(50)),
+                _ => {}
+            }
+        }
+    }
+    use Que::*;
+    assert_eq!(vistos[..6], [(Cancion, 20), (Cancion, 21), (Patron(1), 6), (Patron(1), 7), (Cancion, 50), (Cancion, 51)]);
+    // Todos los pasos duran lo mismo, también en los cambios
+    assert!(cuando.windows(3).all(|w| (w[2] - 2 * w[1] + w[0]).abs() <= 2), "{cuando:?}");
 }

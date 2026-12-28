@@ -17,13 +17,23 @@ struct Marcha {
     repite: bool,
 }
 
+/// El último paso que arrancó
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pulso {
+    pub que: Que,
+    pub paso: usize,
+    /// Cuántos van desde que se creó el motor: si cambió, hay un paso nuevo
+    pub cuenta: u64,
+}
+
 pub struct Motor {
     hz: f64,
     muestra: u64,
     proyecto: Arc<Proyecto>,
     mezcla: Mezcla,
     marcha: Option<Marcha>,
-    sonando: Option<usize>,
+    sonando: Option<Pulso>,
+    cuenta: u64,
     metronomo: bool,
 }
 
@@ -32,7 +42,7 @@ impl Motor {
         let hz = hz as f64;
         let mut mezcla = Mezcla::nueva(hz);
         mezcla.ajustar(&proyecto.canales, proyecto.master, true);
-        Motor { hz, muestra: 0, proyecto, mezcla, marcha: None, sonando: None, metronomo: false }
+        Motor { hz, muestra: 0, proyecto, mezcla, marcha: None, sonando: None, cuenta: 0, metronomo: false }
     }
 
     /// Cambia el proyecto sin cortar la música. Devuelve el anterior, para liberarlo fuera del hilo de audio.
@@ -60,6 +70,17 @@ impl Motor {
         self.marcha = Some(Marcha { que, paso: desde, cuando: self.segundos() + 0.02, repite });
     }
 
+    /// Cambia lo que suena sin perder el pulso. Sin `paso`, sigue por donde iba
+    pub fn seguir(&mut self, que: Que, paso: Option<usize>) {
+        if matches!(que, Que::Patron(p) if p >= self.proyecto.patrones.len()) {
+            return;
+        }
+        if let Some(m) = &mut self.marcha {
+            m.que = que;
+            m.paso = paso.unwrap_or(m.paso) % largo(&self.proyecto, que);
+        }
+    }
+
     pub fn parar(&mut self) {
         self.marcha = None;
         self.sonando = None;
@@ -79,7 +100,7 @@ impl Motor {
     }
 
     /// El paso que está sonando
-    pub fn paso(&self) -> Option<usize> {
+    pub fn pulso(&self) -> Option<Pulso> {
         self.sonando
     }
     pub fn tocando(&self) -> bool {
@@ -130,7 +151,8 @@ impl Motor {
             if self.metronomo && m.paso % 4 == 0 {
                 mezcla.golpe(inicio, m.paso % 16 == 0);
             }
-            self.sonando = Some(m.paso);
+            self.cuenta += 1;
+            self.sonando = Some(Pulso { que: m.que, paso: m.paso, cuenta: self.cuenta });
             m.paso += 1;
             m.cuando += dura;
         }

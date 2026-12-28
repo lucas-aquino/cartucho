@@ -60,7 +60,7 @@ Todo se sintetiza en vivo con la Web Audio API, sin samples:
 
 - `index.html`: la aplicación, en HTML, CSS y JavaScript. Solo las tipografías se cargan de Google Fonts; sin conexión se usan las del sistema.
 - `lib/lamejs.js`: el codificador de MP3. Se carga solo al exportar en ese formato.
-- `motor/`: el nuevo motor de sonido, en Rust. Está en desarrollo y la aplicación todavía no lo usa.
+- `motor/`: el nuevo motor de sonido, en Rust, y `lib/motor.js`, ese motor listo para el navegador. Está en prueba: se elige en Configuración.
 - `index-granate.html`: copia de una versión anterior con el diseño granate original.
 - `CHANGELOG.md`: qué cambió en cada versión.
 

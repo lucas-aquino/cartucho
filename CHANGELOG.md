@@ -2,7 +2,7 @@
 
 ## En desarrollo
 
-- Primera parte del motor de sonido en Rust: abre un proyecto y lo exporta a WAV. La aplicación todavía no lo usa.
+- Motor de sonido nuevo, hecho en Rust y en prueba. Se elige en Configuración; el actual sigue siendo el normal.
 - Las melodías se ven en miniatura en el channel rack y en los bloques de la canción. Al tocarlas en el rack se abren en el piano roll.
 - Los bloques de la canción muestran el nombre del patrón.
 - Al pegar notas, el patrón se alarga para que entren todas completas.
