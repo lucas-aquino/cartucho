@@ -35,11 +35,5 @@ ThemeData tema() {
       enabledBorder: lados,
       focusedBorder: lados.copyWith(borderSide: const BorderSide(color: Tono.dorado, width: 2)),
     ),
-    snackBarTheme: SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: Tono.crema,
-      contentTextStyle: const TextStyle(fontFamily: 'Geist', color: Tono.fondo, fontSize: 15),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-    ),
   );
 }

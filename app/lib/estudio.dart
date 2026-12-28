@@ -30,7 +30,7 @@ class Estudio extends ChangeNotifier {
 
   /// El rack se deslizó a mano, o se eligió otro patrón: deja de seguir a la música hasta parar
   bool deslizado = false, quieto = false;
-  bool metronomo = false, puedePegarPatron = false;
+  bool metronomo = false, puedePegarPatron = false, puedePegarNotas = false;
   bool sonando = false, cancion = false, puedeDeshacer = false, puedeRehacer = false;
 
   /// Para mostrar abajo de la pantalla
@@ -40,7 +40,38 @@ class Estudio extends ChangeNotifier {
   Json get proyecto => m.proyecto;
   List<Json> get patrones => m.patrones;
   String get nombre => proyecto['name'];
-  int get _que => cancion ? -1 : patron;
+  int get _que => suenaCancion ? -1 : patron;
+
+  /// En el piano roll siempre suena el patrón que se edita
+  bool get suenaCancion => cancion && !_enPiano;
+  bool _enPiano = false, _soloUno = false;
+  int _vuelta = 0;
+
+  /// Al entrar al piano roll y al salir, lo que suena sigue por donde iba
+  set enPiano(bool si) {
+    if (si == _enPiano) return;
+    final antes = suenaCancion, donde = max(0, pulso.posicion);
+    _enPiano = si;
+    if (!si) _soloUno = false;
+    m.solo(soloUno ? canal : -1);
+    if (sonando && antes != suenaCancion) {
+      if (antes) _vuelta = donde;
+      m.tocar(_que, antes ? donde % (patrones[patron]['len'] as int) : _vuelta);
+    }
+  }
+
+  /// En el piano roll: escuchar solo el instrumento que se edita
+  bool get soloUno => _soloUno;
+  void alternarSoloUno() {
+    _soloUno = !_soloUno;
+    m.solo(soloUno ? canal : -1);
+    notifyListeners();
+  }
+
+  /// Lleva lo que suena a otro paso
+  void saltar(int paso) {
+    if (sonando) m.tocar(_que, paso);
+  }
 
   void decir(String t) {
     aviso.value = null;
@@ -62,6 +93,7 @@ class Estudio extends ChangeNotifier {
     puedeDeshacer = r['deshacer'];
     puedeRehacer = r['rehacer'];
     puedePegarPatron = r['puede_pegar_patron'];
+    puedePegarNotas = r['puede_pegar'][0];
     canal = canal.clamp(0, (proyecto['ch'] as List).length - 1);
     patron = patron.clamp(0, patrones.length - 1);
     cancion = proyecto['mode'] == 'song';
@@ -148,10 +180,10 @@ class Estudio extends ChangeNotifier {
     notifyListeners();
   }
 
-  void tocar() {
+  void tocar([int desde = 0]) {
     if (sonando) return parar();
     deslizado = quieto = false;
-    sonando = m.tocar(_que);
+    sonando = m.tocar(_que, desde);
     if (!sonando) decir('No se pudo abrir la salida de audio. ${m.error}');
     notifyListeners();
   }
@@ -180,7 +212,7 @@ class Estudio extends ChangeNotifier {
     if (amano && sonando && cancion) quieto = true;
     if (i != patron) deslizado = false;
     patron = i;
-    if (sonando && !cancion) m.seguir(i);
+    if (sonando && !suenaCancion) m.seguir(i);
     notifyListeners();
   }
 
@@ -201,20 +233,24 @@ class Estudio extends ChangeNotifier {
   }
 
   /// Pasos de lo que suena: la canción o el patrón
-  int get total => cancion ? proyecto['total'] : patrones[patron]['len'];
+  int get total => suenaCancion ? proyecto['total'] : patrones[patron]['len'];
 
   void deshacer() => _viajar('deshacer');
   void rehacer() => _viajar('rehacer');
   void _viajar(String orden) {
-    final antes = cancion;
+    final antes = suenaCancion;
     editar(orden);
-    if (sonando && cancion != antes) m.seguir(_que);
+    if (soloUno) m.solo(canal);
+    if (sonando && suenaCancion != antes) m.seguir(_que);
   }
 
   /// Hace sonar un instrumento. Mientras se reproduce no, para no ensuciar lo que suena
   void probar(int c, [double largo = .24]) {
-    if (sonando) return;
-    if (!m.probar(c, proyecto['ch'][c]['base'], largo)) decir('No se pudo abrir la salida de audio. ${m.error}');
+    if (!sonando) sonar(proyecto['ch'][c]['base'], canal: c, largo: largo);
+  }
+
+  void sonar(int tono, {int? canal, double largo = .24, double fuerza = 1}) {
+    if (!m.probar(canal ?? this.canal, tono, largo: largo, fuerza: fuerza)) decir('No se pudo abrir la salida de audio. ${m.error}');
     pulso.despertar();
   }
 
@@ -236,6 +272,7 @@ class Estudio extends ChangeNotifier {
 
   void elegirCanal(int c) {
     canal = c;
+    if (soloUno) m.solo(c);
     notifyListeners();
     probar(c);
   }

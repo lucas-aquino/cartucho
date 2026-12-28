@@ -7,25 +7,34 @@ mod audio;
 
 use audio::Salida;
 use cartucho_nucleo::editor::Respuesta;
-use cartucho_nucleo::{demos, Editor, Que};
+use cartucho_nucleo::{demos, Editor, Proyecto, Que};
 use std::sync::Arc;
 
 pub struct Cartucho {
     editor: Editor,
     salida: Option<Salida>,
     metronomo: bool,
+    /// Se oye solo este instrumento, sin tocar los M y S del proyecto
+    solo: Option<usize>,
     respuesta: Vec<u8>,
     /// Por qué no se pudo abrir el audio la última vez
     error: String,
 }
 
 impl Cartucho {
+    fn para_sonar(&self) -> Arc<Proyecto> {
+        let mut p = self.editor.proyecto().clone();
+        if let Some(solo) = self.solo {
+            p.canales.iter_mut().enumerate().for_each(|(i, c)| c.solo = i == solo);
+        }
+        Arc::new(p)
+    }
     /// La salida de audio se abre recién al necesitarla, y otra vez si se perdió (por ejemplo, al
     /// desconectar los auriculares)
     fn salida(&mut self) -> Option<&Salida> {
         if self.salida.as_ref().is_none_or(Salida::perdida) {
             self.salida = None;
-            match Salida::abrir(Arc::new(self.editor.proyecto().clone())) {
+            match Salida::abrir(self.para_sonar()) {
                 Ok(s) => {
                     s.metronomo(self.metronomo);
                     (self.salida, self.error) = (Some(s), String::new());
@@ -47,6 +56,7 @@ pub extern "C" fn cartucho_nuevo() -> *mut Cartucho {
         editor: Editor::nuevo(demos::vacio()),
         salida: None,
         metronomo: false,
+        solo: None,
         respuesta: vec![],
         error: String::new(),
     }))
@@ -73,7 +83,7 @@ pub unsafe extern "C" fn cartucho_orden(c: *mut Cartucho, orden: *const u8, n: u
     };
     if !r.cambios.is_empty() {
         if let Some(s) = &c.salida {
-            s.cambiar(Arc::new(c.editor.proyecto().clone()));
+            s.cambiar(c.para_sonar());
         }
     }
     c.respuesta = serde_json::to_vec(&r).unwrap_or_default();
@@ -151,6 +161,22 @@ pub unsafe extern "C" fn cartucho_metronomo(c: *mut Cartucho, encendido: u32) {
     }
 }
 
+/// Se oye solo ese instrumento, o todos si `canal` es negativo.
+///
+/// # Safety
+/// `c` tiene que venir de `cartucho_nuevo`.
+#[no_mangle]
+pub unsafe extern "C" fn cartucho_solo(c: *mut Cartucho, canal: i32) {
+    let c = &mut *c;
+    let solo = usize::try_from(canal).ok();
+    if c.solo != solo {
+        c.solo = solo;
+        if let Some(s) = &c.salida {
+            s.cambiar(c.para_sonar());
+        }
+    }
+}
+
 /// Los picos de los 16 canales y de la salida, de 0 a 1 o un poco más, desde la última lectura.
 ///
 /// # Safety
@@ -195,4 +221,23 @@ pub struct Estado {
 #[no_mangle]
 pub unsafe extern "C" fn cartucho_estado(c: *const Cartucho, estado: *mut Estado) {
     *estado = (*c).salida.as_ref().map(Salida::estado).unwrap_or_default();
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn el_solo_del_piano_no_cambia_el_proyecto() {
+        let c = cartucho_nuevo();
+        unsafe {
+            cartucho_solo(c, 2);
+            let solos: Vec<_> = (*c).para_sonar().canales.iter().map(|x| x.solo).collect();
+            assert!(solos[2] && solos.iter().filter(|x| **x).count() == 1);
+            assert!((*c).editor.proyecto().canales.iter().all(|x| !x.solo));
+            cartucho_solo(c, -1);
+            assert!((*c).para_sonar().canales.iter().all(|x| !x.solo));
+            cartucho_cerrar(c);
+        }
+    }
 }

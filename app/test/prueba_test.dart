@@ -7,6 +7,8 @@ import 'package:cartucho/almacen.dart';
 import 'package:cartucho/estudio.dart';
 import 'package:cartucho/main.dart';
 import 'package:cartucho/motor.dart';
+import 'package:cartucho/pantallas/piano.dart';
+import 'package:cartucho/rollo.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -265,6 +267,132 @@ void main() {
     await t.tap(find.byTooltip('Eliminar instrumento'));
     await t.pump();
     expect((e.proyecto['ch'] as List).length, 8);
+    expect(t.takeException(), null);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('el piano roll con el dedo', (t) async {
+    final e = await abrirApp(t);
+    e.nuevo();
+    e.canal = 3;
+    await t.tap(find.byTooltip('Piano roll'));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(t.takeException(), null);
+    final zona = find.bySemanticsLabel(RegExp('Notas de Bajo'));
+    final esquina = t.getTopLeft(zona);
+    final Rollo r = t.widget<Piano>(find.byType(Piano)).r;
+    Offset en(double paso, int tono) =>
+        esquina + Offset(Rollo.teclas + paso * r.pasoAncho - r.x, Rollo.regla + (Rollo.alto - tono + .5) * r.fila - r.y);
+    List<(int, int, int)> notas() => [for (final n in r.notas) (n.paso, n.tono, n.largo)];
+    Future<void> toca(double paso, int tono) async {
+      await t.tapAt(en(paso, tono));
+      await t.pump();
+    }
+
+    Future<void> arrastra(Offset a, Offset b) async {
+      final g = await t.startGesture(a);
+      await t.pump(const Duration(milliseconds: 100));
+      for (var i = 1; i <= 8; i++) {
+        await g.moveTo(Offset.lerp(a, b, i / 8)!);
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await g.up();
+      await t.pump();
+    }
+
+    final m = Rollo.alto - ((r.y + r.area.height / 2) / r.fila).floor();
+
+    // Lápiz: un toque pone, otro saca; se arrastra y se alarga
+    await toca(.4, m);
+    await toca(2.4, m + 1);
+    expect(notas(), [(0, m, 1), (2, m + 1, 1)]);
+    await toca(2.4, m + 1);
+    expect(notas(), [(0, m, 1)]);
+    await arrastra(en(.3, m), en(1.3, m + 2));
+    expect(notas(), [(1, m + 2, 1)]);
+    await arrastra(en(1.9, m + 2), en(3.9, m + 2));
+    expect(notas(), [(1, m + 2, 3)]);
+    expect(r.guia, isNotNull, reason: 'quedan un momento las líneas de inicio y fin');
+    await t.pump(const Duration(seconds: 1));
+    expect(r.guia, null);
+    await t.tap(find.byTooltip('Deshacer'));
+    await t.pump();
+    expect(notas(), [(1, m + 2, 1)], reason: 'cada arrastre es un solo paso del historial');
+
+    // Manito: crea de 4 pasos, y arrastrar en el vacío selecciona
+    await t.tap(find.byTooltip('Crear y mover notas'));
+    await t.pump();
+    await toca(3.4, m - 1);
+    expect(notas(), [(1, m + 2, 1), (3, m - 1, 4)]);
+    expect(r.tomadas.length, 1);
+    await arrastra(en(.2, m + 3), en(5, m - 2));
+    expect(r.tomadas.length, 2);
+    await t.tap(find.byTooltip('Copiar notas'));
+    await t.pump();
+    expect(r.barra, 8);
+    await t.tap(find.byTooltip('Pegar en la barra de tiempo'));
+    await t.pump();
+    expect(notas().skip(2), [(8, m + 2, 1), (10, m - 1, 4)]);
+    await t.tap(find.byTooltip('Subir una octava'));
+    await t.pump();
+    expect(notas().skip(2), [(8, m + 14, 1), (10, m + 11, 4)]);
+    await t.tap(find.byTooltip('Borrar notas'));
+    await t.pump();
+    expect(notas().length, 2);
+
+    // La barra de tiempo divide lo que atraviesa
+    await arrastra(esquina + const Offset(100, 10), Offset(en(5, m).dx, esquina.dy + 10));
+    expect(r.barra, 5);
+    await t.tap(find.byTooltip('Dividir notas en la barra de tiempo'));
+    await t.pump();
+    expect(notas(), [(1, m + 2, 1), (3, m - 1, 2), (5, m - 1, 2)]);
+
+    // La intensidad
+    await arrastra(Offset(en(3.5, m).dx, t.getBottomLeft(zona).dy - 8), Offset(en(3.5, m).dx, t.getBottomLeft(zona).dy - 20));
+    expect(r.notas[1].fuerza, lessThan(.5));
+
+    // Dos dedos acercan, y lo que hizo el primero no cuenta
+    final antes = (notas(), r.pasoAncho);
+    final a = await t.startGesture(en(1, m), pointer: 20), b = await t.startGesture(en(3, m), pointer: 21);
+    await b.moveBy(const Offset(80, 0));
+    await a.up();
+    await b.up();
+    await t.pump(const Duration(milliseconds: 200));
+    expect(notas(), antes.$1);
+    expect(r.pasoAncho, greaterThan(antes.$2 * 1.3));
+
+    // Teclado
+    await t.tap(find.byTooltip('Seleccionar todas'));
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.pump();
+    expect(notas().first, (2, m + 2, 1));
+    await t.sendKeyEvent(LogicalKeyboardKey.delete);
+    await t.pump();
+    expect(notas(), isEmpty);
+
+    // Poner una nota en la zona apagada alarga el patrón
+    await t.tap(find.byTooltip('Ver todo'));
+    await t.pump();
+    await t.tap(find.byTooltip('Dibujar notas'));
+    await t.pump();
+    r.deslizar(r.maxX, r.y);
+    await t.pump();
+    await toca(17.5, Rollo.alto - ((r.y + r.area.height / 2) / r.fila).floor());
+    expect(e.patrones[0]['len'], 24);
+
+    await t.tap(find.byTooltip('Escuchar solo este instrumento'));
+    await t.pump();
+    expect(e.soloUno, true);
+    await t.tap(find.byTooltip('Channel rack'));
+    await t.pump();
+    expect((e.soloUno, r.elegidas.length), (false, 0));
+    expect(e.proyecto['ch'].any((c) => c['solo'] == true), false);
+    // La miniatura de la melodía lleva al piano roll
+    await t.tapAt(t.getTopLeft(find.bySemanticsLabel('Melodía de Bajo')) + const Offset(9, 20));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byType(Piano), findsOneWidget);
     expect(t.takeException(), null);
     await t.pump(const Duration(seconds: 5));
     await t.pumpWidget(const SizedBox());
