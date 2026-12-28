@@ -1,0 +1,97 @@
+// Motor de sonido de Cartucho, hecho en Rust: ver motor/ en el repositorio.
+// Este archivo se genera con motor/web/armar.sh; los cambios van en motor/web/motor.js.
+// Sirve en dos lugares: en la página, y en el hilo de audio, donde define el procesador.
+(() => {
+  // Envuelve el módulo con funciones cómodas. Tiene que valerse sola: también viaja como texto
+  const abrir = (bytes, hz) => {
+    const x = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports;
+    // La memoria puede mudarse al crecer, así que las vistas se piden cada vez
+    const ver = (p, n) => new Float32Array(x.memory.buffer, p, n);
+    // Primero se pide el lugar, porque eso puede mudar la memoria
+    const buzon = (n) => {
+      const p = x.entrada(n);
+      return new Uint8Array(x.memory.buffer, p, n);
+    };
+    return {
+      x,
+      // De JSON a lo que recibe `proyecto`, o null. Es lo lento: se hace en la página
+      traducir(json) {
+        buzon(json.length).set(json);
+        const n = x.traducir();
+        return n ? buzon(n).slice() : null;
+      },
+      proyecto(b) {
+        buzon(b.length).set(b);
+        return !!x.proyecto(hz);
+      },
+      llenar(n) {
+        x.llenar(n);
+        return [ver(x.izq(), n), ver(x.der(), n)];
+      },
+      niveles: () => ver(x.niveles(), 16).slice(),
+    };
+  };
+  const definir = (abrir) => {
+    registerProcessor('cartucho', class extends AudioWorkletProcessor {
+      constructor(o) {
+        super();
+        const m = (this.m = abrir(o.processorOptions.wasm, sampleRate));
+        this.cuenta = 0;
+        this.vuelta = 0;
+        this.port.onmessage = ({ data: d }) => {
+          // El número de tocada viaja de ida y vuelta: así la página descarta avisos viejos
+          if ('toma' in d) this.toma = d.toma;
+          if (d.proyecto) this.hay = m.proyecto(d.proyecto) || this.hay;
+          if ('metronomo' in d) m.x.metronomo(+d.metronomo);
+          if (d.seguir) m.x.seguir(...d.seguir);
+          if (d.parar) m.x.parar();
+          if (d.tocar) m.x.tocar(...d.tocar, 1);
+          if (d.probar) m.x.probar(...d.probar);
+        };
+      }
+      process(_, [sal]) {
+        const m = this.m;
+        if (!this.hay) return true;
+        const [l, r] = m.llenar(sal[0].length);
+        sal[0].set(l);
+        sal[1].set(r);
+        const c = m.x.cuenta();
+        if (c != this.cuenta) {
+          this.cuenta = c;
+          if (c) this.port.postMessage({ toma: this.toma, t: currentTime, paso: m.x.paso(), que: m.x.que_suena() });
+        }
+        if (++this.vuelta % 8 == 0) this.port.postMessage({ niveles: m.niveles() });
+        return true;
+      }
+    });
+  };
+  if (globalThis.registerProcessor) return definir(abrir);
+  const bytes = Uint8Array.from(atob('@WASM@'), (c) => c.charCodeAt(0));
+  const aca = document.currentScript?.src;
+  let traductor;
+  self.motorCartucho = {
+    abrir: (hz) => abrir(bytes, hz),
+    traducir: (proyecto) => (traductor ??= abrir(bytes, 0)).traducir(new TextEncoder().encode(proyecto)),
+    async nodo(ac) {
+      const texto = `(${definir})(${abrir})`;
+      const vias = [
+        () => aca,
+        // Abriendo index.html desde el disco, el navegador no deja cargar el archivo en el hilo de audio
+        () => URL.createObjectURL(new Blob([texto], { type: 'text/javascript' })),
+        () => 'data:text/javascript,' + encodeURIComponent(texto),
+      ];
+      let error;
+      for (const via of vias) {
+        try {
+          await ac.audioWorklet.addModule(via());
+          error = null;
+          break;
+        } catch (e) {
+          error = e;
+        }
+      }
+      if (error) throw error;
+      return new AudioWorkletNode(ac, 'cartucho', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm: bytes } });
+    },
+  };
+})();

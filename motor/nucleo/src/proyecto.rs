@@ -1,6 +1,7 @@
 //! Datos de un proyecto. El formato es el mismo JSON que guarda la versión web, y leerlo
 //! corrige lo que venga mal en lugar de fallar: acepta archivos de versiones anteriores.
 
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 pub const MAX_CANALES: usize = 16;
@@ -11,7 +12,7 @@ pub const MAX_TRACKS: usize = 16;
 pub const NOTA_MIN: f64 = 24.;
 pub const NOTA_MAX: f64 = 107.;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Onda {
     Pulso12,
     Pulso25,
@@ -40,7 +41,7 @@ impl Onda {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Arpegio {
     Ninguno,
     Octava,
@@ -72,7 +73,7 @@ impl Arpegio {
 }
 
 /// Los tiempos van en segundos y los tonos en semitonos (`fino`, en centésimas de semitono).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Oscilador {
     pub encendido: bool,
     pub onda: Onda,
@@ -89,7 +90,7 @@ pub struct Oscilador {
     pub arpegio: Arpegio,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Canal {
     pub nombre: String,
     pub osciladores: [Oscilador; 3],
@@ -100,7 +101,7 @@ pub struct Canal {
     pub solo: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Nota {
     pub paso: usize,
     pub tono: u8,
@@ -108,7 +109,7 @@ pub struct Nota {
     pub largo: usize,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Patron {
     pub nombre: String,
     pub largo: usize,
@@ -139,7 +140,7 @@ impl Patron {
 }
 
 /// Un patrón puesto en la canción. Todo en beats.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Bloque {
     pub track: usize,
     pub inicio: usize,
@@ -149,7 +150,7 @@ pub struct Bloque {
     pub desde: usize,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Proyecto {
     pub nombre: String,
     pub tracks: usize,
@@ -174,20 +175,21 @@ impl std::fmt::Display for NoEsUnProyecto {
 }
 impl std::error::Error for NoEsUnProyecto {}
 
-fn ordenar(notas: Vec<Nota>) -> Vec<Nota> {
-    let mut z: Vec<Nota> = Vec::with_capacity(notas.len());
-    // Si dos coinciden en paso y tono queda la última
-    for n in notas {
-        match z.iter_mut().find(|x| x.paso == n.paso && x.tono == n.tono) {
-            Some(x) => *x = n,
-            None => z.push(n),
-        }
-    }
+fn ordenar(mut z: Vec<Nota>) -> Vec<Nota> {
     z.sort_by_key(|n| (n.paso, n.tono));
-    for i in 0..z.len() {
-        if let Some(w) = z[i + 1..].iter().find(|w| w.tono == z[i].tono).copied() {
-            z[i].largo = z[i].largo.min(w.paso - z[i].paso);
+    // Si dos coinciden en paso y tono queda la última
+    z.dedup_by(|n, antes| {
+        let igual = (n.paso, n.tono) == (antes.paso, antes.tono);
+        if igual {
+            *antes = *n;
         }
+        igual
+    });
+    let mut siguiente = [usize::MAX; 256];
+    for n in z.iter_mut().rev() {
+        let s = &mut siguiente[n.tono as usize];
+        n.largo = n.largo.min(s.saturating_sub(n.paso));
+        *s = n.paso;
     }
     z
 }
