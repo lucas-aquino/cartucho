@@ -4,6 +4,8 @@ set -eu
 app=io.github.lucasaquino.cartucho
 adb install -r app/build/app/outputs/flutter-apk/app-release.apk
 adb logcat -c
+# En un emulador lento, los avisos de otras apps que no responden tapan la pantalla
+adb shell settings put global hide_error_dialogs 1
 
 mirar() {
   rm -f v.xml
