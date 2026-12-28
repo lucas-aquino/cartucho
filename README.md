@@ -10,7 +10,7 @@ Secuenciador de 8 bits para el navegador. Armas ritmos en un channel rack, dise�
 
 Entra en [lucas-aquino.github.io/cartucho](https://lucas-aquino.github.io/cartucho/). También puedes descargar el repositorio y abrir `index.html` en tu navegador: no hay nada que instalar ni compilar.
 
-Al abrirlo aparece una canción de ejemplo: pulsa el botón dorado o la barra espaciadora para escucharla.
+La primera vez hay una canción de ejemplo: pulsa el botón dorado para escucharla. La barra flotante de abajo cambia de pantalla: inicio, channel rack, piano roll, canción, exportar y configuración.
 
 ## Qué puedes hacer
 
@@ -22,11 +22,12 @@ Al abrirlo aparece una canción de ejemplo: pulsa el botón dorado o la barra es
 - **Metrónomo** con contador de beats y tiempo.
 - **Piano roll a pantalla completa**, pensado para usarlo con los dedos: acordes, notas con duración e intensidad, selección múltiple, cortar, copiar, pegar, mover y dividir, y zoom horizontal y vertical por separado.
 - **Canción por tracks:** los patrones son bloques de colores en 8 a 16 tracks, y pueden sonar a la vez.
-- **Exportar:** guarda la canción en WAV, o copia el proyecto como texto para abrirlo en otro equipo.
+- **Proyectos:** varios proyectos con recientes, guardar como y cargar desde un archivo.
+- **Exportar:** la canción o un patrón en MP3 (128 a 320 kbps) o WAV (16 o 24 bits), o el proyecto completo para abrirlo en otro equipo.
 - **Visualizador:** seis vistas; tócalo para cambiar.
 - **Dos temas:** negro y granate.
 
-El proyecto se guarda solo en el navegador donde lo usas.
+Los cambios se guardan solos, en el navegador donde lo usas. Si borras los datos del navegador se pierden: exporta en formato Proyecto lo que quieras conservar.
 
 ## Controles
 
@@ -44,7 +45,7 @@ El proyecto se guarda solo en el navegador donde lo usas.
 | Piano roll: mover notas | Arrastrar, botones o flechas |
 | Escuchar un instrumento solo | Clic en su nombre cuando ya está elegido |
 
-En la barra, **P** repite el patrón actual y **C** toca la canción completa.
+Junto al botón de tocar, **P** repite el patrón actual y **C** toca la canción completa.
 
 ## Cómo suena a 8 bits
 
@@ -53,14 +54,15 @@ Todo se sintetiza en vivo con la Web Audio API, sin samples:
 - El tono y el volumen se actualizan 60 veces por segundo, como en las consolas de la época.
 - La envolvente usa 4 bits: 15 niveles de volumen más el silencio.
 - El ruido sale de un registro de desplazamiento (LFSR) de 15 bits.
-- Cada canal toca una sola nota a la vez. Para hacer acordes, usa el arpegio o varios canales.
+- El arpegio imita los acordes de las consolas; en el piano roll también puedes poner acordes de verdad.
 
 ## Archivos
 
-- `index.html`: la aplicación completa, en HTML, CSS y JavaScript sin dependencias. Solo las tipografías se cargan de Google Fonts; sin conexión se usan las del sistema.
+- `index.html`: la aplicación, en HTML, CSS y JavaScript. Solo las tipografías se cargan de Google Fonts; sin conexión se usan las del sistema.
+- `lib/lamejs.js`: el codificador de MP3. Se carga solo al exportar en ese formato.
 - `index-granate.html`: copia de una versión anterior con el diseño granate original.
 - `CHANGELOG.md`: qué cambió en cada versión.
 
 ## Licencia
 
-[MIT](LICENSE)
+[MIT](LICENSE), salvo `lib/lamejs.js`, que es [lamejs](https://github.com/shijinyu/lamejs), basado en [LAME](https://lame.sourceforge.net), con licencia [LGPL 3.0](lib/LICENSE-lamejs.txt).

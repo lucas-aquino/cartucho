@@ -2,6 +2,9 @@
 
 ## En desarrollo
 
+- Barra flotante para cambiar de pantalla: inicio, channel rack, piano roll, canción, exportar y configuración.
+- Varios proyectos guardados en el navegador, con recientes, guardar como y cargar desde un archivo.
+- Exportación a MP3 (128 a 320 kbps), WAV (16 o 24 bits) o archivo de proyecto.
 - Los patrones tienen nombre, se eligen en una lista y se agregan con el botón + (hasta 64).
 - Loop por instrumento: repite lo que tiene hasta completar el patrón.
 - Línea suave cada 4 beats para separar los compases.
