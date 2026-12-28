@@ -1,0 +1,14 @@
+[package]
+name = "cartucho-cli"
+description = "Cartucho desde la línea de comandos: convierte un proyecto en WAV"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "cartucho"
+path = "src/main.rs"
+
+[dependencies]
+cartucho-nucleo = { path = "../nucleo" }

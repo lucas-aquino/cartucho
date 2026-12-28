@@ -60,9 +60,10 @@ Todo se sintetiza en vivo con la Web Audio API, sin samples:
 
 - `index.html`: la aplicación, en HTML, CSS y JavaScript. Solo las tipografías se cargan de Google Fonts; sin conexión se usan las del sistema.
 - `lib/lamejs.js`: el codificador de MP3. Se carga solo al exportar en ese formato.
+- `motor/`: el nuevo motor de sonido, en Rust. Está en desarrollo y la aplicación todavía no lo usa.
 - `index-granate.html`: copia de una versión anterior con el diseño granate original.
 - `CHANGELOG.md`: qué cambió en cada versión.
 
 ## Licencia
 
-[MIT](LICENSE), salvo `lib/lamejs.js`, que es [lamejs](https://github.com/shijinyu/lamejs), basado en [LAME](https://lame.sourceforge.net), con licencia [LGPL 3.0](lib/LICENSE-lamejs.txt).
+[MIT](LICENSE), salvo `lib/lamejs.js`, que es [lamejs](https://github.com/shijinyu/lamejs), basado en [LAME](https://lame.sourceforge.net), con licencia [LGPL 3.0](lib/LICENSE-lamejs.txt). El limitador del motor está adaptado de Chromium, con [licencia BSD](motor/LICENCIAS.txt).
