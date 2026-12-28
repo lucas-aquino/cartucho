@@ -613,7 +613,8 @@ const RB={
  rAll(){if(tool=='draw')tool='sel';const all=seen();ns=picked().length==all.length?new Set():new Set(all.map(key));paintR()},
  rCut(){const s=copyN();if(s){ins=s-1;drop();ns.clear();commit()}},
  rCopy(){if(copyN()){say('Copiado');paintR()}},
- rPaste(){const nclip=CB[SO];if(!nclip)return;const g=nclip.filter(o=>ins+o.s<len()&&(!SO||o.p<S.pats.length)).map(o=>({...o,s:o.s+ins}));save(([...list(),...g]));grow();ns=new Set(g.map(key));if(tool=='draw')tool='sel';if(g.length<nclip.length)say('No entró todo');if(g.length)ear(g[0].n);const e=after(g);if(e>=0)ins=e;commit()},
+ rPaste(){const nclip=CB[SO];if(!nclip)return;// El patrón se alarga lo que haga falta para que entre todo, también el final de las notas
+  const g=nclip.filter(o=>ins+o.s+o.l<=MAXP&&(!SO||o.p<S.pats.length)).map(o=>({...o,s:o.s+ins})),to=Math.max(0,...g.map(o=>o.s+o.l));save(([...list(),...g]));if(!SO&&to>S.pats[cur].len){setLen(cur,to);say('Patrón de '+S.pats[cur].len+' pasos')}ns=new Set(g.map(key));if(tool=='draw')tool='sel';if(g.length<nclip.length)say('No entró todo');if(g.length)ear(g[0].n);const e=after(g);if(e>=0)ins=e;commit()},
  rDel(){drop();ns.clear();commit()},
  // Divide en dos, en la barra de tiempo, las notas seleccionadas o todas las que la barra atraviesa
  rSplit(){const b=Math.round(head()),g=(picked().length?picked():seen()).filter(o=>o.s<b&&end(o)>b);if(!g.length)return say(SO?'No hay patrones bajo la barra':'No hay notas bajo la barra');const ks=new Set(g.map(key)),two=g.flatMap(o=>[{...o,l:b-o.s},{...o,s:b,l:end(o)-b,...SO&&{o:(o.o+b-o.s)%(S.pats[o.p].len/4)}}]);if(ns.size)two.forEach(o=>ns.add(key(o)));save(([...list().filter(o=>!ks.has(key(o))),...two]));commit()},

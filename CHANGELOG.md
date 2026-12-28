@@ -2,6 +2,7 @@
 
 ## En desarrollo
 
+- Al pegar notas, el patrón se alarga para que entren todas completas.
 - Logo propio, y un inicio más limpio: sin barra de reproducción ni gráfico.
 - Mover o crear notas ya no las hace sonar mientras se reproduce la música.
 - Barra flotante para cambiar de pantalla: inicio, channel rack, piano roll, canción, exportar y configuración.
