@@ -93,13 +93,10 @@ head -c 3 prueba.mp3 | grep -q ID3 || fallo 'el MP3 está mal'
 mirar >/dev/null
 tocar 'content-desc="Configuración"'
 mirar; echo ---
-# El retraso está abajo de todo
-for _ in 1 2 3; do
-  grep -q 'medir el retraso' v.xml && break
-  adb shell input swipe 500 1400 500 700 400
-  sleep 1
-  mirar >/dev/null
-done
+# El retraso está más abajo: se baja hasta que la barra flotante no lo tape
+for _ in 1 2 3; do adb shell input swipe 500 1500 500 500 400; done
+sleep 2
+mirar; echo ---
 for _ in 1 2 3 4 5; do tocar 'medir el retraso'; done
 sleep 1
 mirar; echo ---
