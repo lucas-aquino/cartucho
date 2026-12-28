@@ -14,7 +14,18 @@ class Logo extends StatelessWidget {
 
 /// Un botón cuadrado, con icono o texto.
 class Boton extends StatelessWidget {
-  const Boton({super.key, required this.etiqueta, required this.alTocar, required this.child, this.color = Tono.boton, this.ancho = 52});
+  const Boton({
+    super.key,
+    required this.etiqueta,
+    required this.alTocar,
+    required this.child,
+    this.color = Tono.boton,
+    this.ancho = 52,
+    this.marcado,
+  });
+
+  /// Si se enciende y se apaga, cómo está
+  final bool? marcado;
   final String etiqueta;
   final VoidCallback? alTocar;
   final Widget child;
@@ -27,13 +38,20 @@ class Boton extends StatelessWidget {
     child: Semantics(
       button: true,
       enabled: alTocar != null,
+      toggled: marcado,
       child: Opacity(
         opacity: alTocar == null ? .4 : 1,
         child: Material(
           color: color,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
-            side: BorderSide(color: color == Tono.boton ? Tono.borde : color),
+            side: BorderSide(
+              color: marcado == true
+                  ? Tono.dorado
+                  : color == Tono.boton
+                  ? Tono.borde
+                  : color,
+            ),
           ),
           child: InkWell(
             onTap: alTocar,
@@ -57,7 +75,7 @@ class Renglon extends StatelessWidget {
   final String? detalle;
   final Icono? icono;
   final bool marcado;
-  final VoidCallback alTocar;
+  final VoidCallback? alTocar;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -91,6 +109,45 @@ class Renglon extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Una lista para elegir una cosa.
+class Desplegable<T> extends StatelessWidget {
+  const Desplegable({super.key, required this.etiqueta, required this.valor, required this.opciones, required this.alElegir});
+  final String etiqueta;
+  final T valor;
+  final Map<T, String> opciones;
+  final ValueChanged<T> alElegir;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: etiqueta,
+    child: Container(
+      height: 52,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: Tono.boton,
+        border: Border.all(color: Tono.borde),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          value: valor,
+          isExpanded: true,
+          dropdownColor: Tono.boton,
+          style: const TextStyle(fontFamily: 'Geist', color: Tono.crema, fontSize: 16),
+          items: [
+            for (final MapEntry(key: k, value: n) in opciones.entries)
+              DropdownMenuItem(
+                value: k,
+                child: Text(n, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (v) => alElegir(v as T),
         ),
       ),
     ),
@@ -131,13 +188,14 @@ class Seccion extends StatelessWidget {
 
 /// Una pantalla que se desliza, con el ancho justo para leer y lugar abajo para la barra flotante.
 class Pagina extends StatelessWidget {
-  const Pagina({super.key, required this.children});
+  const Pagina({super.key, required this.children, this.ancho = 760});
+  final double ancho;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Center(
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 760),
+      constraints: BoxConstraints(maxWidth: ancho),
       child: ListView(padding: EdgeInsets.fromLTRB(10, 10, 10, MediaQuery.paddingOf(context).bottom + 96), children: children),
     ),
   );

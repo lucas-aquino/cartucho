@@ -57,14 +57,14 @@ class Marco extends StatefulWidget {
 class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   Estudio get e => widget.e;
   late final Ticker _reloj = createTicker(_cuadro);
-  final _paso = ValueNotifier(-1);
-  int _ultimo = 0;
+  int _ultimo = 0, _callado = 0;
   Pantalla _ahora = Pantalla.inicio;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    e.pulso.alDespertar = _despertar;
     e.addListener(_cambio);
     e.aviso.addListener(_avisar);
     // Así la primera nota no espera
@@ -77,7 +77,6 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
     e.removeListener(_cambio);
     e.aviso.removeListener(_avisar);
     _reloj.dispose();
-    _paso.dispose();
     e.dispose();
     super.dispose();
   }
@@ -90,14 +89,15 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
   }
 
   void _cambio() {
-    // El reloj corre solo mientras suena, para no gastar batería
-    if (e.sonando && !_reloj.isActive) {
-      _ultimo = 0;
-      _reloj.start();
-    } else if (!e.sonando && _reloj.isActive) {
-      _reloj.stop();
-      _paso.value = -1;
-    }
+    if (e.sonando) _despertar();
+  }
+
+  /// El reloj corre solo mientras algo suena, para no gastar batería
+  void _despertar() {
+    _callado = 0;
+    if (_reloj.isActive) return;
+    _ultimo = 0;
+    _reloj.start();
   }
 
   void _avisar() {
@@ -120,21 +120,34 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
 
   void _cuadro(Duration _) {
     final s = e.m.estado;
-    if (s.haySalida == 0) return e.retomar(_ultimo);
-    if (s.cuenta == 0) return;
+    if (e.sonando && s.haySalida == 0) return e.retomar(_ultimo);
+    final seMueve = e.pulso.medir(e.m.niveles);
+    if (!e.sonando || s.cuenta == 0) {
+      e.pulso.mover(-1, -1);
+      _callado = seMueve || e.sonando ? 0 : _callado + 1;
+      if (_callado > 30) _reloj.stop();
+      return;
+    }
     _ultimo = s.paso;
-    _paso.value = s.que < 0
-        ? _enCancion(s.paso)
-        : s.que == e.patron
-        ? s.paso
-        : -1;
+    if (s.que >= 0) return e.pulso.mover(s.paso, s.que == e.patron ? s.paso : -1);
+    var paso = _enCancion(s.paso, e.patron);
+    if (paso < 0 && _ahora == Pantalla.rack && e.seguir && !e.quieto) {
+      // El rack muestra el patrón que va sonando
+      for (var p = 0; p < e.patrones.length && paso < 0; p++) {
+        paso = _enCancion(s.paso, p);
+        if (paso >= 0) e.elegirPatron(p, amano: false);
+      }
+    }
+    e.pulso.mover(s.paso, paso);
   }
 
-  /// El paso del patrón a la vista, si suena en ese punto de la canción
-  int _enCancion(int paso) {
+  /// El paso de un patrón, si suena en ese punto de la canción
+  int _enCancion(int paso, int patron) {
     for (final b in e.proyecto['clips']) {
       final s = ((b['s'] as num) * 4).round(), l = ((b['l'] as num) * 4).round(), o = ((b['o'] as num? ?? 0) * 4).round();
-      if (b['p'] == e.patron && paso >= s && paso < s + l) return (paso - s + o) % max(1, e.patrones[e.patron]['len'] as int);
+      if (b['p'] == patron && e.proyecto['suenaT'][b['t']] == true && paso >= s && paso < s + l) {
+        return (paso - s + o) % max(1, e.patrones[patron]['len'] as int);
+      }
     }
     return -1;
   }
@@ -161,7 +174,7 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
                 listenable: e,
                 builder: (_, _) => switch (_ahora) {
                   Pantalla.inicio => Inicio(e, alAbrir: () => _ir(Pantalla.rack)),
-                  Pantalla.rack => Rack(e, _paso),
+                  Pantalla.rack => Rack(e),
                   Pantalla.exportar => Exportar(e),
                   Pantalla.ajustes => Ajustes(e),
                 },

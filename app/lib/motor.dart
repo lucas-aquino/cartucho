@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
@@ -37,6 +38,8 @@ class Motor {
       _probar = l.lookupFunction<_ProbarC, _ProbarD>('cartucho_probar'),
       _parar = l.lookupFunction<_SoloC, _SoloD>('cartucho_parar'),
       _cerrar = l.lookupFunction<_SoloC, _SoloD>('cartucho_cerrar'),
+      _metronomo = l.lookupFunction<_MetC, _MetD>('cartucho_metronomo'),
+      _niveles = l.lookupFunction<_NivC, _NivD>('cartucho_niveles', isLeaf: true),
       _preparar = l.lookupFunction<_PrepararC, _PrepararD>('cartucho_preparar'),
       _error = l.lookupFunction<_TextoC, _TextoC>('cartucho_error'),
       _texto = l.lookupFunction<_TextoC, _TextoC>('cartucho_texto'),
@@ -50,12 +53,15 @@ class Motor {
   final _SeguirD _seguir;
   final _ProbarD _probar;
   final _SoloD _parar, _cerrar;
+  final _MetD _metronomo;
+  final _NivD _niveles;
   final _PrepararD _preparar;
   final _TextoC _error, _texto;
   final _EstadoD _leer;
   final Pointer<Void> _c;
   final _estado = calloc<Estado>();
   final _largo = calloc<Size>();
+  final _picos = calloc<Float>(17);
 
   final Json proyecto = {};
   final List<Json> patrones = [];
@@ -101,7 +107,14 @@ class Motor {
   bool tocar(int que, [int desde = 0]) => _tocar(_c, que, desde) != 0;
   void seguir(int que) => _seguir(_c, que);
   void parar() => _parar(_c);
-  bool probar(int canal, int tono) => _probar(_c, canal, tono, 1, 0.24) != 0;
+  bool probar(int canal, int tono, [double largo = 0.24]) => _probar(_c, canal, tono, 1, largo) != 0;
+  set metronomo(bool si) => _metronomo(_c, si ? 1 : 0);
+
+  /// Los picos de los 16 canales y, al final, el de la salida, desde la última lectura.
+  Float32List get niveles {
+    _niveles(_c, _picos);
+    return _picos.asTypedList(17);
+  }
 
   Estado get estado {
     _leer(_c, _estado);
@@ -112,6 +125,7 @@ class Motor {
     _cerrar(_c);
     calloc.free(_estado);
     calloc.free(_largo);
+    calloc.free(_picos);
   }
 }
 
@@ -127,6 +141,10 @@ typedef _ProbarC = Uint32 Function(_P, Size, Uint8, Double, Double);
 typedef _ProbarD = int Function(_P, int, int, double, double);
 typedef _SoloC = Void Function(_P);
 typedef _SoloD = void Function(_P);
+typedef _MetC = Void Function(_P, Uint32);
+typedef _MetD = void Function(_P, int);
+typedef _NivC = Void Function(_P, Pointer<Float>);
+typedef _NivD = void Function(_P, Pointer<Float>);
 typedef _PrepararC = Uint32 Function(_P);
 typedef _PrepararD = int Function(_P);
 typedef _TextoC = Pointer<Uint8> Function(_P, Pointer<Size>);

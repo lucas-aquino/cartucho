@@ -13,6 +13,7 @@ use std::sync::Arc;
 pub struct Cartucho {
     editor: Editor,
     salida: Option<Salida>,
+    metronomo: bool,
     respuesta: Vec<u8>,
     /// Por qué no se pudo abrir el audio la última vez
     error: String,
@@ -25,7 +26,10 @@ impl Cartucho {
         if self.salida.as_ref().is_none_or(Salida::perdida) {
             self.salida = None;
             match Salida::abrir(Arc::new(self.editor.proyecto().clone())) {
-                Ok(s) => (self.salida, self.error) = (Some(s), String::new()),
+                Ok(s) => {
+                    s.metronomo(self.metronomo);
+                    (self.salida, self.error) = (Some(s), String::new());
+                }
                 Err(e) => self.error = e,
             }
         }
@@ -39,7 +43,13 @@ fn que(n: i32) -> Que {
 
 #[no_mangle]
 pub extern "C" fn cartucho_nuevo() -> *mut Cartucho {
-    Box::into_raw(Box::new(Cartucho { editor: Editor::nuevo(demos::vacio()), salida: None, respuesta: vec![], error: String::new() }))
+    Box::into_raw(Box::new(Cartucho {
+        editor: Editor::nuevo(demos::vacio()),
+        salida: None,
+        metronomo: false,
+        respuesta: vec![],
+        error: String::new(),
+    }))
 }
 
 /// # Safety
@@ -128,6 +138,27 @@ pub unsafe extern "C" fn cartucho_parar(c: *mut Cartucho) {
     if let Some(s) = &(*c).salida {
         s.parar();
     }
+}
+
+/// # Safety
+/// `c` tiene que venir de `cartucho_nuevo`.
+#[no_mangle]
+pub unsafe extern "C" fn cartucho_metronomo(c: *mut Cartucho, encendido: u32) {
+    let c = &mut *c;
+    c.metronomo = encendido != 0;
+    if let Some(s) = &c.salida {
+        s.metronomo(c.metronomo);
+    }
+}
+
+/// Los picos de los 16 canales y de la salida, de 0 a 1 o un poco más, desde la última lectura.
+///
+/// # Safety
+/// `c` tiene que venir de `cartucho_nuevo`, y `niveles` apuntar a lugar para 17 números.
+#[no_mangle]
+pub unsafe extern "C" fn cartucho_niveles(c: *const Cartucho, niveles: *mut f32) {
+    let v = (*c).salida.as_ref().map_or([0.; audio::NIVELES], Salida::niveles);
+    niveles.copy_from_nonoverlapping(v.as_ptr(), v.len());
 }
 
 /// Hace sonar una nota suelta. Devuelve 0 si no hay salida de audio.
