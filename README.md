@@ -1,6 +1,6 @@
 # Cartucho
 
-Secuenciador de 8 bits para el navegador. Armas ritmos en un channel rack, diseñas tus propios sonidos y encadenas patrones hasta tener una canción, todo con el timbre de las consolas clásicas.
+Secuenciador de 8 bits para el navegador. Armas ritmos en un channel rack, diseñas tus propios sonidos y ordenas los patrones en tracks hasta tener una canción, todo con el timbre de las consolas clásicas.
 
 **[Abrir Cartucho](https://lucas-aquino.github.io/cartucho/)**
 
@@ -21,7 +21,7 @@ Al abrirlo aparece una canción de ejemplo: pulsa el botón dorado o la barra es
 - **Mixer:** volumen, paneo, silencio, solo y medidor por canal, más un master.
 - **Metrónomo** con contador de beats y tiempo.
 - **Piano roll a pantalla completa**, pensado para usarlo con los dedos: acordes, notas con duración e intensidad, selección múltiple, cortar, copiar, pegar, mover y dividir, y zoom horizontal y vertical por separado.
-- **Canción:** encadena patrones en el orden que quieras.
+- **Canción por tracks:** los patrones son bloques de colores en 8 a 16 tracks, y pueden sonar a la vez.
 - **Exportar:** guarda la canción en WAV, o copia el proyecto como texto para abrirlo en otro equipo.
 - **Visualizador:** seis vistas; tócalo para cambiar.
 - **Dos temas:** negro y granate.

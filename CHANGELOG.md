@@ -2,6 +2,8 @@
 
 ## En desarrollo
 
+- La canción se arma en su propia pantalla, con los patrones como bloques en 8 tracks, ampliables hasta 16.
+- Varios patrones pueden sonar a la vez, repetirse y dividirse.
 - Contador de beats y tiempo en la barra; al tocarlo suena el metrónomo.
 - El BPM pasa arriba, junto a los selectores.
 

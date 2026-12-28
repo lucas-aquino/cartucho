@@ -186,7 +186,7 @@ const sg=v=>(v>0?'+':'')+v,OK=[['vol','Vol.',0,1,.01,v=>Math.round(v*100)+' %'],
 let ot=0;
 let S,cur=0,sel=4,pos=0,lo=60,hist=[],hi=0,clip=null,built='';
 let sayT;const say=t=>{$("msg").textContent=t;clearTimeout(sayT);sayT=setTimeout(()=>$("msg").textContent="",6000)};
-const store=j=>{try{localStorage.setItem('rack8',j)}catch(e){}};
+const store=j=>{try{localStorage.setItem('rack8granate',j)}catch(e){}};
 const commit=()=>{const j=JSON.stringify(S);if(j!==hist[hi]){hist=hist.slice(Math.max(0,hi-99),hi+1);hist.push(j);hi=hist.length-1;store(j)}paint()};
 const jump=d=>{if(!hist[hi+d])return;hi+=d;S=JSON.parse(hist[hi]);store(hist[hi]);sel=clamp(sel,0,S.ch.length-1);pos=clamp(pos,0,S.song.length-1);paint()};
 const load=o=>{S=norm(o);cur=S.song[0];pos=0;sel=Math.min(4,S.ch.length-1);fit();commit()};
@@ -392,7 +392,7 @@ const lv=[];
 const meters=()=>{if(!rig)return;document.querySelectorAll('.strip').forEach(x=>{const i=x.id?'m':+x.dataset.i,a=x.id?rig.an:rig.n[i]?.a;if(!a)return;a.getByteTimeDomainData(buf);let m=0;for(let k=0;k<1024;k++)m=Math.max(m,Math.abs(buf[k]-128));const o=lv[i]||0;lv[i]=Math.max(Math.min(1,Math.sqrt(m/128)*1.1),o-.03);if(lv[i]<.1&&m<2)lv[i]=0;if(lv[i]!==o)x.querySelector('.mt i').style.transform=`scaleY(${lv[i]})`})};
 const frame=()=>{if(playing){let m=null;while(q.length&&q[0].t<=ac.currentTime)m=q.shift();if(m){const o=now;now=m;const turn=!o||o.k!=m.k||o.p!=m.p;if(turn&&S.mode=='song'){if($('follow').checked&&cur!=m.p&&!dr&&!pen){cur=m.p;paint()}else[...$('chain').children].forEach((b,i)=>b.classList.toggle('now',i==m.k))}
  light();roll()}}wave();spec();meters();requestAnimationFrame(frame)};
-const start=d=>{let o=d&&d.S;if(!o)try{o=JSON.parse(localStorage.getItem('rack8'))}catch(e){}try{load(o)}catch(e){load(demo(0))}
+const start=d=>{let o=d&&d.S;if(!o)try{o=JSON.parse(localStorage.getItem('rack8granate')||localStorage.getItem('rack8'))}catch(e){}try{load(o)}catch(e){load(demo(0))}
  const ro=new ResizeObserver(()=>{roll();adsr();bar()});ro.observe(C);ro.observe($('mix'));ro.observe(G);document.fonts?.ready.then(()=>{roll();adsr()});frame()};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));hot?.ready?hot.ready(start):start(hot?.data??{});
 }</script></body></html>
