@@ -42,7 +42,10 @@ adb shell dumpsys media.audio_flinger > audio.txt
 grep -iE 'mmap|underrun|signal power|standby:' audio.txt | head -30 || true
 # Mientras suena la pantalla no queda quieta y no se puede leer: se para con el mismo botón
 tocar 'Tocar"'
+sleep 1
+tocar 'medir el retraso'
 sleep 2
 mirar; echo ---
 grep -q 'No se pudo' v.xml && fallo 'se perdió el audio al tocar'
+grep -q 'Mediana de 6' v.xml || fallo 'dejó de medir'
 adb shell pidof $app || fallo 'se cerró'
