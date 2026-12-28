@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["nucleo", "cli"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/lucas-aquino/cartucho"
+
+[profile.release]
+lto = true
+codegen-units = 1
