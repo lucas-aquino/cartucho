@@ -10,6 +10,7 @@ enum Icono {
     '<rect x="3" y="4" width="5" height="4.5" rx="1"/><rect x="3" y="15.5" width="5" height="4.5" rx="1"/>'
     '<path d="M12 6.2h.01M16 6.2h.01M20 6.2h.01M12 17.8h.01M16 17.8h.01M20 17.8h.01M12 12h.01M16 12h.01M20 12h.01M5.5 12h.01" stroke-width="3"/>',
   ),
+  piano('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M9 13v7M15 13v7M7.5 4v9h3V4M13.5 4v9h3V4"/>'),
   exportar('<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>'),
   ajustes('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'),
   nuevo('<path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9zM13 3v6h6M12 12v6M9 15h6"/>'),
@@ -34,6 +35,20 @@ enum Icono {
   ),
   probar('<path d="M11 5L6.5 9H3v6h3.5L11 19zM15 9a4.2 4.2 0 0 1 0 6M18 6a8.5 8.5 0 0 1 0 12"/>'),
   duplicar('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10M14.5 11.5v6M11.5 14.5h6"/>'),
+  mano(
+    '<path d="M18 11v-1a2 2 0 0 0-4 0M14 10V9a2 2 0 0 0-4 0v1M10 9.5V4a2 2 0 0 0-4 0v10M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2'
+    'c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+  ),
+  elegir('<rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3.2 2.6"/>'),
+  todas('<rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3.2 2.6"/><path d="M8 12l3 3 5-6"/>'),
+  cortar('<circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M7.5 15.8L17 4M16.5 15.8L7 4"/>'),
+  dividir('<path d="M12 3v18M8 8H3v8h5M16 8h5v8h-5"/>'),
+  izquierda('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+  derecha('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  subir('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+  bajar('<path d="M12 5v14M6 13l6 6 6-6"/>'),
+  verTodo('<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>'),
+  auriculares('<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/>'),
   tocar('<path fill="#fff" d="M7 5l12 7-12 7z"/>'),
   parar('<path fill="#fff" d="M7 7h10v10H7z"/>');
 

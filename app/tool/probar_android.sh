@@ -59,6 +59,15 @@ grep -q 'Volumen general' v.xml || adb shell input swipe 500 1500 500 500 400
 sleep 1
 mirar; echo ---
 grep -q 'Volumen general' v.xml || fallo 'no está el mixer'
+tocar 'content-desc="Piano roll"'
+mirar >/dev/null
+notas() { grep -oE 'Notas de [^"]*: [0-9]+' v.xml | grep -oE '[0-9]+$' || true; }
+antes=$(notas)
+[ -n "$antes" ] || fallo 'no está el piano roll'
+# Un toque en el medio de la grilla pone o saca una nota
+tocar 'Notas de '
+mirar; echo ---
+[ "$(notas)" != "$antes" ] || fallo 'el piano roll no responde al toque'
 tocar 'content-desc="Configuración"'
 mirar >/dev/null
 for _ in 1 2 3 4 5; do tocar 'medir el retraso'; done

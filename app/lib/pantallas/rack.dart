@@ -15,8 +15,11 @@ import 'instrumento.dart';
 import 'mixer.dart';
 
 class Rack extends StatelessWidget {
-  const Rack(this.e, {super.key});
+  const Rack(this.e, {super.key, required this.alPiano});
   final Estudio e;
+
+  /// Abre el piano roll con el instrumento elegido
+  final VoidCallback alPiano;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -61,7 +64,7 @@ class Rack extends StatelessWidget {
                   alSoltar: e.confirmar,
                 ),
                 const SizedBox(height: 4),
-                _Pasos(e),
+                _Pasos(e, alPiano),
                 Renglon(
                   icono: Icono.mas,
                   texto: 'Canal',
@@ -261,8 +264,9 @@ class _Herramientas extends StatelessWidget {
 
 /// Las filas de instrumentos con sus cajitas.
 class _Pasos extends StatefulWidget {
-  const _Pasos(this.e);
+  const _Pasos(this.e, this.alPiano);
   final Estudio e;
+  final VoidCallback alPiano;
 
   @override
   State<_Pasos> createState() => _PasosState();
@@ -403,7 +407,7 @@ class _PasosState extends State<_Pasos> {
         child: GestureDetector(
           onTap: () {
             e.elegirCanal(c);
-            e.decir('El piano roll llega en la próxima parte.');
+            widget.alPiano();
           },
           child: CustomPaint(size: medida, painter: _Melodia(p, c, cuantos, e.pulso)),
         ),

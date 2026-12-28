@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -14,7 +15,9 @@ import 'motor.dart';
 import 'pantallas/ajustes.dart';
 import 'pantallas/exportar.dart';
 import 'pantallas/inicio.dart';
+import 'pantallas/piano.dart';
 import 'pantallas/rack.dart';
+import 'rollo.dart';
 import 'tema.dart';
 
 Future<void> main() async {
@@ -37,6 +40,7 @@ class App extends StatelessWidget {
 enum Pantalla {
   inicio(Icono.inicio, 'Inicio'),
   rack(Icono.rack, 'Channel rack'),
+  piano(Icono.piano, 'Piano roll'),
   exportar(Icono.exportar, 'Exportar'),
   ajustes(Icono.ajustes, 'Configuración');
 
@@ -56,7 +60,9 @@ class Marco extends StatefulWidget {
 
 class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   Estudio get e => widget.e;
+  late final _rollo = Rollo(e);
   late final Ticker _reloj = createTicker(_cuadro);
+  Timer? _borrarAviso;
   int _ultimo = 0, _callado = 0;
   Pantalla _ahora = Pantalla.inicio;
 
@@ -77,6 +83,8 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
     e.removeListener(_cambio);
     e.aviso.removeListener(_avisar);
     _reloj.dispose();
+    _borrarAviso?.cancel();
+    _rollo.dispose();
     e.dispose();
     super.dispose();
   }
@@ -103,19 +111,8 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
   void _avisar() {
     final t = e.aviso.value;
     if (t == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(t, textAlign: TextAlign.center),
-            duration: Duration(milliseconds: 1500 + t.length * 60),
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
-          ),
-        );
-    });
-    WidgetsBinding.instance.ensureVisualUpdate();
+    _borrarAviso?.cancel();
+    _borrarAviso = Timer(Duration(milliseconds: 1500 + t.length * 60), () => e.aviso.value = null);
   }
 
   void _cuadro(Duration _) {
@@ -155,40 +152,84 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
   void _ir(Pantalla p) {
     FocusManager.instance.primaryFocus?.unfocus();
     if (p == Pantalla.inicio) e.parar();
+    if (p != _ahora && _ahora == Pantalla.piano) _rollo.cerrar();
+    if (p != _ahora && p == Pantalla.piano) _rollo.abrir();
     setState(() => _ahora = p);
   }
 
   @override
-  Widget build(BuildContext context) => AnnotatedRegion(
-    value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent),
-    // El botón de atrás vuelve a Inicio antes de salir
-    child: PopScope(
-      canPop: _ahora == Pantalla.inicio,
-      onPopInvokedWithResult: (salio, _) => salio ? null : _ir(Pantalla.inicio),
-      child: Scaffold(
-        body: Stack(
-          children: [
-            SafeArea(
-              bottom: false,
-              child: ListenableBuilder(
-                listenable: e,
-                builder: (_, _) => switch (_ahora) {
-                  Pantalla.inicio => Inicio(e, alAbrir: () => _ir(Pantalla.rack)),
-                  Pantalla.rack => Rack(e),
-                  Pantalla.exportar => Exportar(e),
-                  Pantalla.ajustes => Ajustes(e),
-                },
+  Widget build(BuildContext context) {
+    // En un teléfono acostado falta alto: la barra va a un costado
+    final medida = MediaQuery.sizeOf(context), costado = medida.height < 500 && medida.width > medida.height;
+    return AnnotatedRegion(
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent),
+      // El botón de atrás vuelve a Inicio antes de salir
+      child: PopScope(
+        canPop: _ahora == Pantalla.inicio,
+        onPopInvokedWithResult: (salio, _) => salio ? null : _ir(Pantalla.inicio),
+        child: Scaffold(
+          body: Stack(
+            children: [
+              SafeArea(
+                bottom: false,
+                minimum: EdgeInsets.only(left: costado ? 72 : 0),
+                child: ListenableBuilder(
+                  listenable: e,
+                  builder: (_, _) => switch (_ahora) {
+                    Pantalla.inicio => Inicio(e, alAbrir: () => _ir(Pantalla.rack)),
+                    Pantalla.rack => Rack(e, alPiano: () => _ir(Pantalla.piano)),
+                    Pantalla.piano => Piano(_rollo),
+                    Pantalla.exportar => Exportar(e),
+                    Pantalla.ajustes => Ajustes(e),
+                  },
+                ),
               ),
-            ),
-            if (MediaQuery.viewInsetsOf(context).bottom == 0)
+              // Los avisos no tapan nada que se pueda tocar: el toque pasa de largo
               Positioned(
-                left: 10,
-                right: 10,
-                bottom: MediaQuery.paddingOf(context).bottom + 10,
-                child: Center(child: _Barra(_ahora, _ir)),
+                left: 16,
+                right: 16,
+                // En el piano roll, arriba de las herramientas
+                bottom: MediaQuery.paddingOf(context).bottom + (costado ? 16 : 84) + (_ahora == Pantalla.piano ? (costado ? 90 : 150) : 0),
+                child: IgnorePointer(
+                  child: ValueListenableBuilder(
+                    valueListenable: e.aviso,
+                    builder: (_, t, _) => t == null ? const SizedBox() : Center(child: _Aviso(t)),
+                  ),
+                ),
               ),
-          ],
+              if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                if (costado)
+                  Positioned(left: 8, top: 8, bottom: 8, child: Center(child: _Barra(_ahora, _ir, parada: true)))
+                else
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    bottom: MediaQuery.paddingOf(context).bottom + 10,
+                    child: Center(child: _Barra(_ahora, _ir)),
+                  ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _Aviso extends StatelessWidget {
+  const _Aviso(this.texto);
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      constraints: const BoxConstraints(maxWidth: 460),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(color: Tono.crema, borderRadius: BorderRadius.circular(10)),
+      child: Text(
+        texto,
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: Tono.fondo, fontSize: 15),
       ),
     ),
   );
@@ -196,22 +237,25 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
 
 /// La barra flotante para cambiar de pantalla.
 class _Barra extends StatelessWidget {
-  const _Barra(this.ahora, this.alIr);
+  const _Barra(this.ahora, this.alIr, {this.parada = false});
+  final bool parada;
   final Pantalla ahora;
   final ValueChanged<Pantalla> alIr;
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 64,
-    constraints: const BoxConstraints(maxWidth: 400),
-    padding: const EdgeInsets.all(7),
+    height: parada ? null : 64,
+    width: parada ? 58 : null,
+    constraints: parada ? const BoxConstraints(maxHeight: 340) : const BoxConstraints(maxWidth: 420),
+    padding: EdgeInsets.all(parada ? 5 : 7),
     decoration: BoxDecoration(
       color: const Color(0xf51b1517),
       borderRadius: BorderRadius.circular(32),
       border: Border.all(color: const Color(0x12ffffff)),
       boxShadow: const [BoxShadow(color: Color(0xaa000000), blurRadius: 24, offset: Offset(0, 6))],
     ),
-    child: Row(
+    child: Flex(
+      direction: parada ? Axis.vertical : Axis.horizontal,
       children: [
         for (final p in Pantalla.values)
           Expanded(

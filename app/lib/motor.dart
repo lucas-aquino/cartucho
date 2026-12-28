@@ -39,6 +39,7 @@ class Motor {
       _parar = l.lookupFunction<_SoloC, _SoloD>('cartucho_parar'),
       _cerrar = l.lookupFunction<_SoloC, _SoloD>('cartucho_cerrar'),
       _metronomo = l.lookupFunction<_MetC, _MetD>('cartucho_metronomo'),
+      _solo = l.lookupFunction<_SeguirC, _SeguirD>('cartucho_solo'),
       _niveles = l.lookupFunction<_NivC, _NivD>('cartucho_niveles', isLeaf: true),
       _preparar = l.lookupFunction<_PrepararC, _PrepararD>('cartucho_preparar'),
       _error = l.lookupFunction<_TextoC, _TextoC>('cartucho_error'),
@@ -50,7 +51,7 @@ class Motor {
 
   final _OrdenD _orden;
   final _TocarD _tocar;
-  final _SeguirD _seguir;
+  final _SeguirD _seguir, _solo;
   final _ProbarD _probar;
   final _SoloD _parar, _cerrar;
   final _MetD _metronomo;
@@ -107,7 +108,10 @@ class Motor {
   bool tocar(int que, [int desde = 0]) => _tocar(_c, que, desde) != 0;
   void seguir(int que) => _seguir(_c, que);
   void parar() => _parar(_c);
-  bool probar(int canal, int tono, [double largo = 0.24]) => _probar(_c, canal, tono, 1, largo) != 0;
+  bool probar(int canal, int tono, {double largo = .24, double fuerza = 1}) => _probar(_c, canal, tono, fuerza, largo) != 0;
+
+  /// Se oye solo ese instrumento, sin cambiar el proyecto. Con un número negativo, todos
+  void solo(int canal) => _solo(_c, canal);
   set metronomo(bool si) => _metronomo(_c, si ? 1 : 0);
 
   /// Los picos de los 16 canales y, al final, el de la salida, desde la última lectura.

@@ -21,6 +21,7 @@ class Boton extends StatelessWidget {
     required this.child,
     this.color = Tono.boton,
     this.ancho = 52,
+    this.alto = 52,
     this.marcado,
   });
 
@@ -30,7 +31,7 @@ class Boton extends StatelessWidget {
   final VoidCallback? alTocar;
   final Widget child;
   final Color color;
-  final double ancho;
+  final double ancho, alto;
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -58,7 +59,7 @@ class Boton extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             child: SizedBox(
               width: ancho,
-              height: 52,
+              height: alto,
               child: Center(child: child),
             ),
           ),
@@ -117,7 +118,8 @@ class Renglon extends StatelessWidget {
 
 /// Una lista para elegir una cosa.
 class Desplegable<T> extends StatelessWidget {
-  const Desplegable({super.key, required this.etiqueta, required this.valor, required this.opciones, required this.alElegir});
+  const Desplegable({super.key, required this.etiqueta, required this.valor, required this.opciones, required this.alElegir, this.alto = 52});
+  final double alto;
   final String etiqueta;
   final T valor;
   final Map<T, String> opciones;
@@ -127,7 +129,7 @@ class Desplegable<T> extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: etiqueta,
     child: Container(
-      height: 52,
+      height: alto,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: Tono.boton,
