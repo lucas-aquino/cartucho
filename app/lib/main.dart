@@ -43,7 +43,7 @@ class _PruebaState extends State<Prueba> with SingleTickerProviderStateMixin, Wi
   bool sonando = false, cancion = false, sinAudio = false;
   final _medidas = <double>[];
   bool _midiendo = false;
-  int _antes = 0, _cuadros = 0, _bloque = 0, _cortes = 0, _ultimo = 0;
+  int _antes = 0, _cuadros = 0, _bloque = 0, _cortes = 0, _ultimo = 0, _quieto = 0;
 
   @override
   void initState() {
@@ -51,7 +51,14 @@ class _PruebaState extends State<Prueba> with SingleTickerProviderStateMixin, Wi
     WidgetsBinding.instance.addObserver(this);
     m.orden('demo', {'cual': demo});
     sinAudio = !m.preparar();
-    _reloj = createTicker(_cuadro)..start();
+    _reloj = createTicker(_cuadro);
+    _despertar();
+  }
+
+  /// El reloj se para solo al rato de no pasar nada, para no redibujar ni gastar batería de más
+  void _despertar() {
+    _quieto = 0;
+    if (!_reloj.isActive) _reloj.start();
   }
 
   @override
@@ -71,6 +78,8 @@ class _PruebaState extends State<Prueba> with SingleTickerProviderStateMixin, Wi
   /// Una vez por cuadro: por dónde va la música y si ya sonó la nota de la medición.
   void _cuadro(Duration _) {
     final e = m.estado;
+    _quieto = sonando || _midiendo || e.cuenta > 0 ? 0 : _quieto + 1;
+    if (_quieto > 60) _reloj.stop();
     // Se cambió la salida, por ejemplo al enchufar auriculares: se abre la nueva y sigue
     if (sonando && e.haySalida == 0) {
       setState(() => sinAudio = !(sonando = m.tocar(cancion ? -1 : patron, max(0, _ultimo))));
@@ -109,6 +118,7 @@ class _PruebaState extends State<Prueba> with SingleTickerProviderStateMixin, Wi
     } else {
       sonando = m.tocar(cancion ? -1 : patron);
       sinAudio = !sonando;
+      _despertar();
     }
   });
 
@@ -143,6 +153,7 @@ class _PruebaState extends State<Prueba> with SingleTickerProviderStateMixin, Wi
     _antes = m.estado.retraso;
     _cuadros = 0;
     _midiendo = m.probar(elegido, m.proyecto['ch'][elegido]['base']);
+    _despertar();
     if (sinAudio == _midiendo) setState(() => sinAudio = !_midiendo);
   }
 

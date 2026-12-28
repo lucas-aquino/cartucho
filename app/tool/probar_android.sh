@@ -8,8 +8,15 @@ adb shell am start -W -n $app/.MainActivity
 sleep 8
 
 mirar() {
-  adb shell uiautomator dump /sdcard/v.xml >/dev/null
-  adb shell cat /sdcard/v.xml | tee v.xml | grep -oE '(text|content-desc|tooltip-text)="[^"]+"' | sort -u
+  rm -f v.xml
+  for _ in 1 2 3; do
+    adb shell rm -f /sdcard/v.xml
+    adb shell uiautomator dump /sdcard/v.xml
+    adb shell cat /sdcard/v.xml > v.xml && break
+    sleep 2
+  done
+  [ -s v.xml ] || fallo 'no se puede leer la pantalla'
+  grep -oE '(text|content-desc|tooltip-text)="[^"]+"' v.xml | sort -u || true
 }
 # Toca el centro de lo que tenga ese texto
 tocar() {
@@ -31,7 +38,11 @@ grep -qE '[1-9][0-9]* Hz' v.xml || fallo 'no hay salida'
 grep -qE 'Mediana de [1-9]' v.xml || fallo 'no mide'
 tocar 'Tocar"'
 sleep 4
+adb shell dumpsys media.audio_flinger > audio.txt
+grep -iE 'mmap|underrun|signal power|standby:' audio.txt | head -30 || true
+# Mientras suena la pantalla no queda quieta y no se puede leer: se para con el mismo botón
+tocar 'Tocar"'
+sleep 2
 mirar; echo ---
-grep -q 'Parar' v.xml || fallo 'no toca'
-adb shell dumpsys media.audio_flinger | grep -iE 'fast|mmap|underrun' | head -20 || true
+grep -q 'No se pudo' v.xml && fallo 'se perdió el audio al tocar'
 adb shell pidof $app || fallo 'se cerró'
