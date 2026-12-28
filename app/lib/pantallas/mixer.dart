@@ -35,7 +35,7 @@ class _MixerState extends State<Mixer> {
         Row(
           children: [
             _tira(
-              color: const Color(0xff45111d),
+              color: Tono.tiraMaster,
               arriba: const SizedBox(
                 height: 44,
                 child: Center(
@@ -95,7 +95,7 @@ class _MixerState extends State<Mixer> {
     return Opacity(
       opacity: e.proyecto['suena'][i] ? 1 : .5,
       child: _tira(
-        color: const Color(0xff140d0f),
+        color: Tono.tira,
         arriba: Semantics(
           button: true,
           selected: i == e.canal,

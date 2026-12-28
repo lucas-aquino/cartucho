@@ -77,8 +77,29 @@ tocar 'content-desc="Tocar"'
 sleep 1
 mirar >/dev/null
 grep -q 'No se pudo' v.xml && fallo 'no suena la canción'
-tocar 'content-desc="Configuración"'
+tocar 'content-desc="Exportar"'
+mirar; echo ---
+tocar 'Exportar archivo'
+sleep 6
+# Se abre la pantalla de Android para elegir dónde
+mirar; echo ---
+tocar '(text|content-desc)="(SAVE|Save|GUARDAR|Guardar)"'
+sleep 3
+adb shell ls -l /sdcard/Download
+mp3=$(adb shell ls /sdcard/Download | grep -m1 'mp3' | tr -d '\r') || fallo 'no guardó el MP3'
+adb pull "/sdcard/Download/$mp3" prueba.mp3
+head -c 3 prueba.mp3 | grep -q ID3 || fallo 'el MP3 está mal'
+[ "$(stat -c %s prueba.mp3)" -gt 100000 ] || fallo 'el MP3 está incompleto'
 mirar >/dev/null
+tocar 'content-desc="Configuración"'
+mirar; echo ---
+# El retraso está abajo de todo
+for _ in 1 2 3; do
+  grep -q 'medir el retraso' v.xml && break
+  adb shell input swipe 500 1400 500 700 400
+  sleep 1
+  mirar >/dev/null
+done
 for _ in 1 2 3 4 5; do tocar 'medir el retraso'; done
 sleep 1
 mirar; echo ---

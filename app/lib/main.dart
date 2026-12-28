@@ -25,6 +25,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Geist'], await rootBundle.loadString('fuentes/OFL.txt'));
+    yield LicenseEntryWithLineBreaks(['Motor de Cartucho'], await rootBundle.loadString('recursos/licencias/motor.txt'));
+    yield LicenseEntryWithLineBreaks(['LAME'], await rootBundle.loadString('recursos/licencias/lame.txt'));
   });
   final carpeta = await getApplicationSupportDirectory();
   runApp(App(Estudio(Motor(), Almacen(Directory('${carpeta.path}/proyectos')))));
@@ -35,7 +37,13 @@ class App extends StatelessWidget {
   final Estudio e;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(title: 'Cartucho', debugShowCheckedModeBanner: false, theme: tema(), home: Marco(e));
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: e.tema,
+    builder: (_, granate, _) {
+      Tono.paleta = granate ? Paleta.granate : Paleta.negro;
+      return MaterialApp(title: 'Cartucho', debugShowCheckedModeBanner: false, theme: tema(), home: Marco(e));
+    },
+  );
 }
 
 enum Pantalla {
@@ -72,6 +80,7 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_teclado);
     e.pulso.alDespertar = _despertar;
     e.addListener(_cambio);
     e.aviso.addListener(_avisar);
@@ -82,6 +91,7 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(_teclado);
     e.removeListener(_cambio);
     e.aviso.removeListener(_avisar);
     _reloj.dispose();
@@ -102,6 +112,31 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
 
   void _cambio() {
     if (e.sonando) _despertar();
+  }
+
+  /// Las dos filas de letras son dos octavas, como en la web
+  static const _piano = ['zsxdcvgbhnjm', 'q2w3er5t6y7u'];
+
+  bool _teclado(KeyEvent t) {
+    final h = HardwareKeyboard.instance, foco = FocusManager.instance.primaryFocus;
+    if (t is! KeyDownEvent || _ahora == Pantalla.inicio || h.isControlPressed || h.isMetaPressed || h.isAltPressed) return false;
+    if (foco?.context?.findAncestorStateOfType<EditableTextState>() != null) return false;
+    if (t.logicalKey == LogicalKeyboardKey.space) {
+      // Las grillas tienen la suya, y con un botón elegido la barra lo aprieta
+      if (_rollos.containsKey(_ahora) || foco is! FocusScopeNode) return false;
+      e.tocar();
+      return true;
+    }
+    final letra = t.character?.toLowerCase() ?? '';
+    if (letra.length != 1) return false;
+    for (final (octava, fila) in _piano.indexed) {
+      final i = fila.indexOf(letra);
+      if (i >= 0) {
+        e.tecla(octava * 12 + i);
+        return true;
+      }
+    }
+    return false;
   }
 
   /// El reloj corre solo mientras algo suena, para no gastar batería
@@ -125,7 +160,7 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
     final seMueve = e.pulso.medir(e.m.niveles);
     if (!e.sonando || s.cuenta == 0) {
       e.pulso.mover(-1, -1);
-      _callado = seMueve || e.sonando ? 0 : _callado + 1;
+      _callado = seMueve || e.sonando || e.pulso.dibujando ? 0 : _callado + 1;
       if (_callado > 30) _reloj.stop();
       return;
     }
@@ -181,14 +216,18 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
                 minimum: EdgeInsets.only(left: costado ? 72 : 0),
                 child: ListenableBuilder(
                   listenable: e,
-                  builder: (_, _) => switch (_ahora) {
-                    Pantalla.inicio => Inicio(e, alAbrir: () => _ir(Pantalla.rack)),
-                    Pantalla.rack => Rack(e, alPiano: () => _ir(Pantalla.piano)),
-                    Pantalla.piano => Piano(_rollos[Pantalla.piano]!),
-                    Pantalla.cancion => Cancion(_rollos[Pantalla.cancion]!),
-                    Pantalla.exportar => Exportar(e),
-                    Pantalla.ajustes => Ajustes(e),
-                  },
+                  builder: (_, _) => KeyedSubtree(
+                    // Al cambiar de tema se dibuja todo de nuevo
+                    key: ValueKey(e.granate),
+                    child: switch (_ahora) {
+                      Pantalla.inicio => Inicio(e, alAbrir: () => _ir(Pantalla.rack)),
+                      Pantalla.rack => Rack(e, alPiano: () => _ir(Pantalla.piano)),
+                      Pantalla.piano => Piano(_rollos[Pantalla.piano]!),
+                      Pantalla.cancion => Cancion(_rollos[Pantalla.cancion]!),
+                      Pantalla.exportar => Exportar(e),
+                      Pantalla.ajustes => Ajustes(e),
+                    },
+                  ),
                 ),
               ),
               // Los avisos no tapan nada que se pueda tocar: el toque pasa de largo
@@ -236,7 +275,7 @@ class _Aviso extends StatelessWidget {
       child: Text(
         texto,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: Tono.fondo, fontSize: 15),
+        style: TextStyle(color: Tono.fondo, fontSize: 15),
       ),
     ),
   );

@@ -20,48 +20,49 @@ class Boton extends StatelessWidget {
     required this.etiqueta,
     required this.alTocar,
     required this.child,
-    this.color = Tono.boton,
+    this.color,
     this.ancho = 52,
     this.alto = 52,
     this.marcado,
+    this.globo = true,
   });
+
+  /// Sin globo cuando el texto del botón ya lo dice todo
+  final bool globo;
 
   /// Si se enciende y se apaga, cómo está
   final bool? marcado;
   final String etiqueta;
   final VoidCallback? alTocar;
   final Widget child;
-  final Color color;
+  final Color? color;
   final double ancho, alto;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: etiqueta,
-    child: Semantics(
-      button: true,
-      enabled: alTocar != null,
-      toggled: marcado,
-      child: Opacity(
-        opacity: alTocar == null ? .4 : 1,
-        child: Material(
-          color: color,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: BorderSide(
-              color: marcado == true
-                  ? Tono.dorado
-                  : color == Tono.boton
-                  ? Tono.borde
-                  : color,
+  Widget build(BuildContext context) => TooltipVisibility(
+    visible: globo,
+    child: Tooltip(
+      message: etiqueta,
+      child: Semantics(
+        button: true,
+        enabled: alTocar != null,
+        toggled: marcado,
+        child: Opacity(
+          opacity: alTocar == null ? .4 : 1,
+          child: Material(
+            color: color ?? Tono.boton,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: BorderSide(color: marcado == true ? Tono.dorado : color ?? Tono.borde),
             ),
-          ),
-          child: InkWell(
-            onTap: alTocar,
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              width: ancho,
-              height: alto,
-              child: Center(child: child),
+            child: InkWell(
+              onTap: alTocar,
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: ancho,
+                height: alto,
+                child: Center(child: child),
+              ),
             ),
           ),
         ),
@@ -235,5 +236,27 @@ class Cuenta extends StatelessWidget {
         ],
       );
     },
+  );
+}
+
+/// Algo que se abre y se cierra.
+class Plegable extends StatelessWidget {
+  const Plegable({super.key, required this.titulo, required this.children});
+  final String titulo;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: ExpansionTile(
+      title: Text(titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+      childrenPadding: const EdgeInsets.symmetric(vertical: 8),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      shape: const Border(),
+      iconColor: Tono.dorado,
+      textColor: Tono.crema,
+      children: children,
+    ),
   );
 }

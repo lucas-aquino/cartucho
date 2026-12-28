@@ -71,7 +71,7 @@ class Piano extends StatelessWidget {
   }
 
   List<Widget> _transporte(double alto, bool ancha) {
-    Widget b(String etiqueta, Icono i, VoidCallback? f, {bool? marcado, Color color = Tono.boton, Color tinta = Tono.crema}) {
+    Widget b(String etiqueta, Icono i, VoidCallback? f, {bool? marcado, Color? color, Color tinta = Tono.crema}) {
       final x = Boton(
         etiqueta: etiqueta,
         alto: alto,
@@ -104,12 +104,12 @@ class _Dibujante extends Dibujante {
   void filas() {
     final ancho = r.pasoAncho, fila = r.fila, a = r.area;
     for (var n = _n1; n >= _n0; n--) {
-      caja(w0, py(n), a.width, fila - 1, _semi.contains(n % 12) ? const Color(0xff140e10) : const Color(0xff231a1d));
-      if (n % 12 == 0) caja(w0, py(n) + fila - 1, a.width, 1, const Color(0xff5a4147));
+      caja(w0, py(n), a.width, fila - 1, _semi.contains(n % 12) ? Tono.filaOscura : Tono.filaClara);
+      if (n % 12 == 0) caja(w0, py(n) + fila - 1, a.width, 1, Tono.lineaBeat);
     }
     for (var s = s0; s <= s1; s++) {
       final compas = s > 0 && s % 16 == 0;
-      caja(px(s) - (compas ? 1 : 0), h0, compas ? 2 : 1, a.height, Color(compas ? 0xff8a6b6e : (s % 4 == 0 ? 0xff4a353a : 0xff000000)));
+      caja(px(s) - (compas ? 1 : 0), h0, compas ? 2 : 1, a.height, compas ? Tono.lineaCompas : (s % 4 == 0 ? Tono.lineaBeat : Tono.lineaPaso));
     }
     for (final n in notasConEco(r.patron, r.e.canal)) {
       if (n.eco) caja(px(n.paso) + 1, py(n.tono), n.largo * ancho - 2, fila - 1, Tono.dorado.withValues(alpha: .32));
@@ -154,7 +154,7 @@ class _Dibujante extends Dibujante {
     caja(0, h0, w0, r.area.height, Tono.fondo);
     for (var n = _n1; n >= _n0; n--) {
       final negra = _semi.contains(n % 12), y = py(n), tocada = r.acto?.que == Que.tecla && r.acto!.tecla == n;
-      caja(0, y, w0 - 3, fila - 1, tocada ? Tono.dorado : (negra ? const Color(0xff1f1518) : const Color(0xfff4efe4)));
+      caja(0, y, w0 - 3, fila - 1, tocada ? Tono.dorado : (negra ? Tono.teclaNegra : const Color(0xfff4efe4)));
       if (n % 12 == 0 || fila >= 17) {
         texto(nombreDeNota(n), 7, y + fila / 2, (fila - 6).clamp(9.0, 13.0), negra && !tocada ? Tono.crema : const Color(0xff8e1b2e));
       }

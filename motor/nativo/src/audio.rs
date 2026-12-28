@@ -15,6 +15,9 @@ mod equipo;
 
 pub const NIVELES: usize = MAX_CANALES + 1;
 
+/// Muestras que se guardan para dibujar lo que suena
+pub const ONDA: usize = 1024;
+
 /// Muestras que se calculan de una vez
 const TROZO: usize = 1024;
 
@@ -27,6 +30,18 @@ pub enum Aviso {
     Probar { canal: usize, tono: u8, fuerza: f64, largo: f64, cuando: Instant },
 }
 
+/// Las últimas muestras que salieron, en mono. Se pisan en ronda, y `van` cuenta cuántas pasaron
+struct Onda {
+    van: AtomicU32,
+    muestras: [AtomicU32; ONDA * 2],
+}
+
+impl Default for Onda {
+    fn default() -> Onda {
+        Onda { van: AtomicU32::new(0), muestras: [const { AtomicU32::new(0) }; ONDA * 2] }
+    }
+}
+
 #[derive(Default)]
 struct Compartido {
     /// Cuenta (32 bits), qué suena más uno (16) y paso (16), juntos para que no se mezclen dos pulsos
@@ -37,6 +52,7 @@ struct Compartido {
     /// El pico de cada canal desde la última lectura, y al final el de la salida. Son f32 positivos: sus
     /// bits crecen igual que el número
     niveles: [AtomicU32; NIVELES],
+    onda: Onda,
     perdida: AtomicBool,
 }
 
@@ -88,6 +104,12 @@ impl Salida {
     /// Los picos desde la última vez que se preguntó
     pub fn niveles(&self) -> [f32; NIVELES] {
         std::array::from_fn(|i| f32::from_bits(self.compartido.niveles[i].swap(0, Relaxed)))
+    }
+    /// Las últimas muestras, de la más vieja a la más nueva
+    pub fn onda(&self) -> [f32; ONDA] {
+        let o = &self.compartido.onda;
+        let van = o.van.load(Relaxed) as usize;
+        std::array::from_fn(|i| f32::from_bits(o.muestras[van.wrapping_add(ONDA + i) % (ONDA * 2)].load(Relaxed)))
     }
     pub fn probar(&self, canal: usize, tono: u8, fuerza: f64, largo: f64) {
         self.avisar(Aviso::Probar { canal, tono, fuerza, largo, cuando: Instant::now() });
@@ -143,12 +165,15 @@ impl Hilo {
     fn llenar<T: Sample + FromSample<f32>>(&mut self, sale: &mut [T], canales: usize) {
         self.c.bloque.store((sale.len() / canales) as u32, Relaxed);
         let mut pico = 0f32;
+        let mut van = self.c.onda.van.load(Relaxed);
         for parte in sale.chunks_mut(TROZO * canales) {
             let n = parte.len() / canales;
             self.motor.llenar(&mut self.izq[..n], &mut self.der[..n]);
             for (i, marco) in parte.chunks_mut(canales).enumerate() {
                 let (l, r) = (self.izq[i], self.der[i]);
                 pico = pico.max(l.abs()).max(r.abs());
+                self.c.onda.muestras[van as usize % (ONDA * 2)].store(((l + r) / 2.).to_bits(), Relaxed);
+                van = van.wrapping_add(1);
                 match marco {
                     [uno] => *uno = T::from_sample_((l + r) / 2.),
                     [a, b, resto @ ..] => {
@@ -159,6 +184,7 @@ impl Hilo {
                 }
             }
         }
+        self.c.onda.van.store(van, Relaxed);
         for (n, v) in self.c.niveles.iter().zip(self.motor.niveles().into_iter().chain([pico])) {
             n.fetch_max(v.to_bits(), Relaxed);
         }
@@ -193,6 +219,7 @@ mod pruebas {
         let n = s.niveles();
         assert!(n[0] > 0. && n[7] == 0. && n[NIVELES - 1] > 0., "{n:?}");
         assert_eq!(s.niveles(), [0.; NIVELES]);
+        assert!(s.onda().iter().any(|x| x.abs() > 0.02));
         let v = c.pulso.load(Relaxed);
         assert!(v >> 32 > 0 && v >> 16 & 0xffff == 2);
         avisos.send(Aviso::Parar).unwrap();

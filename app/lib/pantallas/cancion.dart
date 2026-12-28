@@ -178,11 +178,11 @@ class _Dibujante extends Dibujante {
   void filas() {
     final ancho = r.pasoAncho, fila = r.fila, a = r.area;
     for (var n = 0; n <= r.alto; n++) {
-      caja(w0, py(n), a.width, fila - 1, n.isOdd ? const Color(0xff140e10) : const Color(0xff231a1d));
+      caja(w0, py(n), a.width, fila - 1, n.isOdd ? Tono.filaOscura : Tono.filaClara);
     }
     for (var s = s0; s <= s1; s++) {
       if (s % 4 != 0 && ancho < 14 || s % 16 != 0 && ancho < 4) continue;
-      caja(px(s), h0, 1, a.height, Color(s % 4 == 0 ? 0xff6b5056 : 0xff32262a));
+      caja(px(s), h0, 1, a.height, s % 4 == 0 ? Tono.lineaCompas : Tono.lineaBeat.withValues(alpha: .7));
     }
     // Lo que queda después del final de la canción
     caja(max(w0, px(r.termina)), h0, t.width, a.height, const Color(0x73000000));
@@ -233,7 +233,7 @@ class _Dibujante extends Dibujante {
     for (var n = 0; n <= r.alto; n++) {
       final y = py(n);
       if (y > piso || y + r.fila < h0) continue;
-      caja(0, y, w0 - 3, r.fila - 1, const Color(0xff1f1518));
+      caja(0, y, w0 - 3, r.fila - 1, Tono.teclaNegra);
       texto('Track ${n + 1}', 3, y + 10, 12, Tono.crema);
       for (final (letra, si, x, fondo, tinta) in [
         ('M', r.e.proyecto['tm'][n] == true, 1.0, Tono.nota, Dibujante.blanco),
@@ -241,7 +241,7 @@ class _Dibujante extends Dibujante {
       ]) {
         l.drawRRect(
           RRect.fromRectAndRadius(Rect.fromLTWH(x, y + 18, 26, alto), const Radius.circular(6)),
-          Paint()..color = si ? fondo : const Color(0xff3d2a30),
+          Paint()..color = si ? fondo : Tono.interruptor,
         );
         final q = Dibujante.letra(letra, 13, si ? tinta : Tono.crema);
         q.paint(l, Offset(x + 13 - q.width / 2, y + 18 + (alto - q.height) / 2));

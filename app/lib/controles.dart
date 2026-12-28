@@ -107,7 +107,7 @@ class Perilla extends StatelessWidget {
           ],
         ),
         SliderTheme(
-          data: const SliderThemeData(
+          data: SliderThemeData(
             trackHeight: 4,
             thumbColor: Tono.dorado,
             activeTrackColor: Tono.rojo,
@@ -214,7 +214,7 @@ class _BarraXState extends State<BarraX> {
                   margin: EdgeInsets.only(left: x),
                   width: ancho,
                   height: 8,
-                  decoration: BoxDecoration(color: todo ? Tono.borde : const Color(0xffff8597), borderRadius: BorderRadius.circular(4)),
+                  decoration: BoxDecoration(color: todo ? Tono.borde : Tono.pulgar, borderRadius: BorderRadius.circular(4)),
                 ),
               ),
             ),

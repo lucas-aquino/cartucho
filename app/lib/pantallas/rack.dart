@@ -11,6 +11,7 @@ import '../motor.dart';
 import '../notas.dart';
 import '../piezas.dart';
 import '../tema.dart';
+import '../visualizador.dart';
 import 'instrumento.dart';
 import 'mixer.dart';
 
@@ -87,41 +88,48 @@ class _Transporte extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       border: Border(bottom: BorderSide(color: Tono.hondo)),
     ),
     child: Padding(
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-      child: Row(
-        children: [
-          Boton(
-            color: Tono.dorado,
-            etiqueta: e.sonando ? 'Parar' : 'Tocar',
-            alTocar: e.tocar,
-            child: Dibujo(e.sonando ? Icono.parar : Icono.tocar, color: Tono.sobreDorado, lado: 28),
-          ),
-          const SizedBox(width: 6),
-          Boton(
-            color: e.cancion ? Tono.verde : Tono.dorado,
-            etiqueta: e.cancion ? 'Suena la canción' : 'Suena el patrón',
-            alTocar: e.cambiarModo,
-            child: Text(
-              e.cancion ? 'C' : 'P',
-              style: const TextStyle(color: Tono.sobreDorado, fontWeight: FontWeight.w600, fontSize: 20),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Boton(etiqueta: 'Metrónomo', marcado: e.metronomo, ancho: 84, alTocar: e.alternarMetronomo, child: Cuenta(e)),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Boton(etiqueta: 'Deshacer', alTocar: e.puedeDeshacer ? e.deshacer : null, child: const Dibujo(Icono.deshacer)),
-          const SizedBox(width: 6),
-          Boton(etiqueta: 'Rehacer', alTocar: e.puedeRehacer ? e.rehacer : null, child: const Dibujo(Icono.rehacer)),
-        ],
+      child: LayoutBuilder(
+        builder: (_, caja) {
+          // El visualizador ocupa lo que sobra. En el teléfono los botones se angostan para dejarle lugar, y si
+          // ni así entra va abajo
+          final ancho = caja.maxWidth < 430 ? 44.0 : 52.0, junto = caja.maxWidth >= 330;
+          final fila = Row(
+            children: [
+              Boton(
+                ancho: ancho,
+                color: Tono.dorado,
+                etiqueta: e.sonando ? 'Parar' : 'Tocar',
+                alTocar: e.tocar,
+                child: Dibujo(e.sonando ? Icono.parar : Icono.tocar, color: Tono.sobreDorado, lado: 28),
+              ),
+              const SizedBox(width: 6),
+              Boton(
+                ancho: ancho,
+                color: e.cancion ? Tono.verde : Tono.dorado,
+                etiqueta: e.cancion ? 'Suena la canción' : 'Suena el patrón',
+                alTocar: e.cambiarModo,
+                child: Text(
+                  e.cancion ? 'C' : 'P',
+                  style: const TextStyle(color: Tono.sobreDorado, fontWeight: FontWeight.w600, fontSize: 20),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Boton(etiqueta: 'Metrónomo', marcado: e.metronomo, ancho: 84, alTocar: e.alternarMetronomo, child: Cuenta(e)),
+              const SizedBox(width: 6),
+              Expanded(child: junto ? Visualizador(e) : const SizedBox()),
+              const SizedBox(width: 6),
+              Boton(ancho: ancho, etiqueta: 'Deshacer', alTocar: e.puedeDeshacer ? e.deshacer : null, child: const Dibujo(Icono.deshacer)),
+              const SizedBox(width: 6),
+              Boton(ancho: ancho, etiqueta: 'Rehacer', alTocar: e.puedeRehacer ? e.rehacer : null, child: const Dibujo(Icono.rehacer)),
+            ],
+          );
+          return junto ? fila : Column(spacing: 6, children: [fila, Visualizador(e, alto: 40)]);
+        },
       ),
     ),
   );

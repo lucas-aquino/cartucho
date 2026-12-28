@@ -74,7 +74,7 @@ class Instrumento extends StatelessWidget {
         Row(spacing: 4, children: [for (var i = 0; i < 3; i++) Expanded(child: _pestana(i, osciladores[i]['on']))]),
         Container(
           padding: const EdgeInsets.all(10),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: Tono.boton,
             borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
           ),
@@ -351,7 +351,7 @@ class _DibujoEnvolvente extends CustomPainter {
   void paint(Canvas lienzo, Size t) {
     final f = _Forma(o, t), piso = f.y(0), opaco = o['on'] == true ? 1.0 : .4;
     Paint tinta(Color c) => Paint()..color = c.withValues(alpha: opaco);
-    lienzo.drawRect(Offset.zero & t, Paint()..color = const Color(0xff000000));
+    lienzo.drawRect(Offset.zero & t, Paint()..color = Tono.lienzo);
     for (var i = 0; i <= 4; i++) {
       lienzo.drawRect(Rect.fromLTWH(_Forma.margen, f.y(i / 4), f.ancho, 1), Paint()..color = Tono.apagado);
     }

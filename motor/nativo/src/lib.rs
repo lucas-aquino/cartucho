@@ -4,10 +4,12 @@
 //! mismo hilo. Las órdenes de edición y sus respuestas son el mismo JSON que en la web.
 
 mod audio;
+mod exportar;
 
 use audio::Salida;
 use cartucho_nucleo::editor::Respuesta;
 use cartucho_nucleo::{demos, Editor, Proyecto, Que};
+use exportar::{Pedido, Trabajo};
 use std::sync::Arc;
 
 pub struct Cartucho {
@@ -16,6 +18,7 @@ pub struct Cartucho {
     metronomo: bool,
     /// Se oye solo este instrumento, sin tocar los M y S del proyecto
     solo: Option<usize>,
+    trabajo: Option<Trabajo>,
     respuesta: Vec<u8>,
     /// Por qué no se pudo abrir el audio la última vez
     error: String,
@@ -57,6 +60,7 @@ pub extern "C" fn cartucho_nuevo() -> *mut Cartucho {
         salida: None,
         metronomo: false,
         solo: None,
+        trabajo: None,
         respuesta: vec![],
         error: String::new(),
     }))
@@ -185,6 +189,59 @@ pub unsafe extern "C" fn cartucho_solo(c: *mut Cartucho, canal: i32) {
 pub unsafe extern "C" fn cartucho_niveles(c: *const Cartucho, niveles: *mut f32) {
     let v = (*c).salida.as_ref().map_or([0.; audio::NIVELES], Salida::niveles);
     niveles.copy_from_nonoverlapping(v.as_ptr(), v.len());
+}
+
+/// Las últimas 1024 muestras que salieron, en mono.
+///
+/// # Safety
+/// `c` tiene que venir de `cartucho_nuevo`, y `onda` apuntar a lugar para 1024 números.
+#[no_mangle]
+pub unsafe extern "C" fn cartucho_onda(c: *const Cartucho, onda: *mut f32) {
+    let v = (*c).salida.as_ref().map_or([0.; audio::ONDA], Salida::onda);
+    onda.copy_from_nonoverlapping(v.as_ptr(), v.len());
+}
+
+/// Empieza a armar un archivo de audio en otro hilo, según un [`Pedido`] en JSON de `n` bytes. Si había
+/// otro en marcha, lo deja. Devuelve 0 si el pedido está mal.
+///
+/// # Safety
+/// `c` tiene que venir de `cartucho_nuevo`, y `pedido` apuntar a `n` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn cartucho_exportar(c: *mut Cartucho, pedido: *const u8, n: usize) -> u32 {
+    let c = &mut *c;
+    c.trabajo = None;
+    let Ok(p) = serde_json::from_slice::<Pedido>(std::slice::from_raw_parts(pedido, n)) else { return 0 };
+    c.trabajo = Trabajo::empezar(Arc::new(c.editor.proyecto().clone()), p);
+    c.trabajo.is_some() as u32
+}
+
+/// Cuánto lleva, de 0 a 1. Con 1 el archivo ya está; -1 si no se pudo o no hay nada en marcha.
+///
+/// # Safety
+/// `c` tiene que venir de `cartucho_nuevo`.
+#[no_mangle]
+pub unsafe extern "C" fn cartucho_avance(c: *mut Cartucho) -> f32 {
+    (*c).trabajo.as_mut().map_or(-1., Trabajo::avance)
+}
+
+/// El archivo terminado, o nada. Vale hasta `cartucho_soltar` u otro `cartucho_exportar`.
+///
+/// # Safety
+/// `c` tiene que venir de `cartucho_nuevo`, y `largo` apuntar a un número.
+#[no_mangle]
+pub unsafe extern "C" fn cartucho_archivo(c: *const Cartucho, largo: *mut usize) -> *const u8 {
+    let b = (*c).trabajo.as_ref().map_or(&[][..], Trabajo::archivo);
+    *largo = b.len();
+    b.as_ptr()
+}
+
+/// Deja lo que se esté exportando y libera el archivo.
+///
+/// # Safety
+/// `c` tiene que venir de `cartucho_nuevo`.
+#[no_mangle]
+pub unsafe extern "C" fn cartucho_soltar(c: *mut Cartucho) {
+    (*c).trabajo = None;
 }
 
 /// Hace sonar una nota suelta. Devuelve 0 si no hay salida de audio.

@@ -220,7 +220,7 @@ class _Barra extends StatelessWidget {
                 width: parada ? 12 : largo,
                 height: parada ? largo : 12,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(color: todo ? Tono.borde : const Color(0xffff8597), borderRadius: BorderRadius.circular(6)),
+                  decoration: BoxDecoration(color: todo ? Tono.borde : Tono.pulgar, borderRadius: BorderRadius.circular(6)),
                 ),
               ),
             ],
@@ -352,7 +352,7 @@ class _GrillaState extends State<_Grilla> {
 abstract class Dibujante extends CustomPainter {
   Dibujante(this.r) : super(repaint: Listenable.merge([r, r.e.pulso]));
   final Rollo r;
-  static const guia = Color(0xfffff3cf), blanco = Color(0xffffffff), negro = Color(0xff000000);
+  static const guia = Color(0xfffff3cf), blanco = Color(0xffffffff);
 
   late Canvas l;
   late Size t;
@@ -418,7 +418,7 @@ abstract class Dibujante extends CustomPainter {
     notas = r.notas..sort((a, b) => (tomada(a) ? 1 : 0) - (tomada(b) ? 1 : 0));
     l.save();
     l.clipRect(Rect.fromLTRB(w0, h0, t.width, piso));
-    l.drawColor(negro, BlendMode.src);
+    l.drawColor(Tono.lienzo, BlendMode.src);
     filas();
     final marco = r.acto?.recuadro;
     if (marco != null) _punteado(marco.translate(w0 - r.x, h0 - r.y));
