@@ -1,0 +1,20 @@
+[package]
+name = "cartucho-nativo"
+description = "Adaptador del motor para apps de Android y escritorio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "cartucho"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cartucho-nucleo = { path = "../nucleo" }
+serde_json = "1"
+cpal = "0.18"
+
+# Pide al sistema la salida de baja latencia
+[target.'cfg(any(target_os = "android", target_os = "windows"))'.dependencies]
+cpal = { version = "0.18", features = ["realtime"] }
