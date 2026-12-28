@@ -43,6 +43,7 @@ jobs:
           unzip -l app/build/app/outputs/flutter-apk/app-release.apk | tee lista.txt | grep '\.so'
           grep -q lib/arm64-v8a/libcartucho.so lista.txt
           grep -q lib/armeabi-v7a/libcartucho.so lista.txt
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs app/build/app/outputs/flutter-apk/app-release.apk | grep SHA-256
           mkdir entrega
           cp app/build/app/outputs/flutter-apk/app-release.apk entrega/cartucho.apk
           cp motor/LICENCIAS.txt entrega/
