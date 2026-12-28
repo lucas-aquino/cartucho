@@ -23,6 +23,7 @@ version = "0.0.1"
 dependencies = [
  "cartucho-nucleo",
  "postcard",
+ "serde_json",
 ]
 
 [[package]]

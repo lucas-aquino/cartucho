@@ -1,9 +1,13 @@
-//! El motor como módulo de WebAssembly. Cada instancia del módulo tiene un solo motor.
+//! El motor como módulo de WebAssembly. La página usa una instancia para editar y otra, que dura un
+//! momento, para exportar; el hilo de audio usa la suya para sonar.
 //!
-//! Los datos pasan por dos buzones en la memoria del módulo: `entrada`, donde el front escribe el
-//! proyecto, y `salida`, donde queda el audio.
+//! Los textos y proyectos pasan por un buzón en la memoria del módulo: el front pide lugar con
+//! `entrada`, escribe ahí, y la función deja su respuesta en el mismo lugar y dice cuánto mide.
 
-use cartucho_nucleo::{Motor, Proyecto, Que};
+use cartucho_nucleo::editor::Respuesta;
+use cartucho_nucleo::exportar::{a_mono, recortar, wav, Bits, Mezclado};
+use cartucho_nucleo::secuenciador::patrones_en;
+use cartucho_nucleo::{demos, Editor, Motor, Proyecto, Que};
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -11,6 +15,9 @@ use std::sync::Arc;
 const SALIDA: usize = 4096;
 
 struct Estado {
+    editor: Option<Editor>,
+    mezcla: Option<Mezclado>,
+    audio: Vec<Vec<f32>>,
     motor: Option<Motor>,
     entrada: Vec<u8>,
     izq: [f32; SALIDA],
@@ -18,7 +25,7 @@ struct Estado {
     niveles: [f32; 16],
 }
 
-thread_local!(static ESTADO: RefCell<Estado> = const { RefCell::new(Estado { motor: None, entrada: vec![], izq: [0.; SALIDA], der: [0.; SALIDA], niveles: [0.; 16] }) });
+thread_local!(static ESTADO: RefCell<Estado> = const { RefCell::new(Estado { editor: None, mezcla: None, audio: vec![], motor: None, entrada: vec![], izq: [0.; SALIDA], der: [0.; SALIDA], niveles: [0.; 16] }) });
 
 fn con<T>(f: impl FnOnce(&mut Estado) -> T) -> T {
     ESTADO.with_borrow_mut(f)
@@ -40,18 +47,111 @@ pub extern "C" fn entrada(n: usize) -> *mut u8 {
     })
 }
 
-/// Traduce el proyecto en JSON que hay en `entrada` a un formato compacto, que queda ahí mismo.
-/// Devuelve cuánto mide, o 0 si no es un proyecto. Es la parte lenta: se hace fuera del hilo de audio.
+fn responder(e: &mut Estado, datos: Vec<u8>) -> usize {
+    e.entrada = datos;
+    e.entrada.len()
+}
+
+// ---------- Editar ----------
+
+/// Cumple la orden en JSON que hay en `entrada`. La respuesta es otro JSON
 #[no_mangle]
-pub extern "C" fn traducir() -> usize {
+pub extern "C" fn orden() -> usize {
     con(|e| {
-        let p = std::str::from_utf8(&e.entrada).ok().and_then(|s| Proyecto::de_json(s).ok());
-        e.entrada = p.and_then(|p| postcard::to_allocvec(&p).ok()).unwrap_or_default();
-        e.entrada.len()
+        let editor = e.editor.get_or_insert_with(|| Editor::nuevo(demos::vacio()));
+        let r = match serde_json::from_slice(&e.entrada) {
+            Ok(o) => editor.cumplir(o),
+            Err(_) => Respuesta { error: Some("orden"), ..Respuesta::default() },
+        };
+        responder(e, serde_json::to_vec(&r).unwrap_or_default())
     })
 }
 
-/// Toma el proyecto ya traducido que hay en `entrada`. Crea el motor si no lo había. Devuelve 0 si no se pudo.
+/// El proyecto como se guarda, en JSON
+#[no_mangle]
+pub extern "C" fn texto() -> usize {
+    con(|e| {
+        let t = e.editor.as_ref().map(|x| x.proyecto().a_json()).unwrap_or_default();
+        responder(e, t.into_bytes())
+    })
+}
+
+/// El proyecto en un formato compacto, para mandarlo a la instancia que suena. Si `solo` no es
+/// negativo, suena solo ese canal
+#[no_mangle]
+pub extern "C" fn para_sonar(solo: i32) -> usize {
+    con(|e| {
+        let datos = e.editor.as_ref().and_then(|x| {
+            let Ok(solo) = usize::try_from(solo) else { return postcard::to_allocvec(x.proyecto()).ok() };
+            let mut p = x.proyecto().clone();
+            p.canales.iter_mut().enumerate().for_each(|(i, c)| c.solo = i == solo);
+            postcard::to_allocvec(&p).ok()
+        });
+        responder(e, datos.unwrap_or_default())
+    })
+}
+
+/// Qué patrones suenan en un paso de la canción: `[[patrón, paso dentro de él], ...]`
+#[no_mangle]
+pub extern "C" fn suenan(paso: usize) -> usize {
+    con(|e| {
+        let mut l = vec![];
+        if let Some(x) = &e.editor {
+            patrones_en(x.proyecto(), Que::Cancion, paso, |p, s, _| l.push((p, s)));
+        }
+        responder(e, serde_json::to_vec(&l).unwrap_or_default())
+    })
+}
+
+// ---------- Exportar ----------
+
+/// Empieza a mezclar el proyecto compacto que hay en `entrada`. Devuelve 0 si no se pudo
+#[no_mangle]
+pub extern "C" fn mezclar(n: i32, hz: u32) -> u32 {
+    con(|e| {
+        let Ok(p) = postcard::from_bytes::<Proyecto>(&e.entrada) else { return 0 };
+        if usize::try_from(n).is_ok_and(|i| i >= p.patrones.len()) {
+            return 0;
+        }
+        e.mezcla = Some(Mezclado::nuevo(Arc::new(p), que(n), hz));
+        1
+    })
+}
+/// Calcula `n` muestras más y dice qué parte lleva, de 0 a 1
+#[no_mangle]
+pub extern "C" fn avanzar(n: usize) -> f64 {
+    con(|e| e.mezcla.as_mut().map_or(1., |m| m.avanzar(n)))
+}
+/// Termina la mezcla y devuelve cuántas muestras tiene cada lado
+#[no_mangle]
+pub extern "C" fn terminar(mono: u32) -> usize {
+    con(|e| {
+        let Some(m) = e.mezcla.take() else { return 0 };
+        let mut a = m.terminar();
+        recortar(&mut a);
+        e.audio = if mono != 0 { vec![a_mono(&a)] } else { a.into() };
+        e.audio[0].len()
+    })
+}
+#[no_mangle]
+pub extern "C" fn audio(lado: usize) -> *const f32 {
+    con(|e| e.audio.get(lado).map_or(std::ptr::null(), |a| a.as_ptr()))
+}
+/// El archivo WAV de lo mezclado
+#[no_mangle]
+pub extern "C" fn a_wav(hz: u32, bits: u32) -> usize {
+    con(|e| {
+        if e.audio.is_empty() {
+            return responder(e, vec![]);
+        }
+        let w = wav(&e.audio, hz, if bits == 24 { Bits::B24 } else { Bits::B16 });
+        responder(e, w)
+    })
+}
+
+// ---------- Sonar ----------
+
+/// Toma el proyecto compacto que hay en `entrada`. Crea el motor si no lo había. Devuelve 0 si no se pudo.
 #[no_mangle]
 pub extern "C" fn proyecto(hz: u32) -> u32 {
     con(|e| {

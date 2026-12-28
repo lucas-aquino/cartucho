@@ -14,12 +14,17 @@
     };
     return {
       x,
-      // De JSON a lo que recibe `proyecto`, o null. Es lo lento: se hace en la página
-      traducir(json) {
-        buzon(json.length).set(json);
-        const n = x.traducir();
-        return n ? buzon(n).slice() : null;
+      // Escribe en el buzón, llama a la función y devuelve una copia de lo que respondió
+      pedir(funcion, datos, ...a) {
+        if (datos) buzon(datos.length).set(datos);
+        const n = x[funcion](...a);
+        return buzon(n).slice();
       },
+      mezclar(b, que, hz) {
+        buzon(b.length).set(b);
+        return !!x.mezclar(que, hz);
+      },
+      audio: (lado, n) => ver(x.audio(lado), n),
       proyecto(b) {
         buzon(b.length).set(b);
         return !!x.proyecto(hz);
@@ -68,10 +73,30 @@
   if (globalThis.registerProcessor) return definir(abrir);
   const bytes = Uint8Array.from(atob('@WASM@'), (c) => c.charCodeAt(0));
   const aca = document.currentScript?.src;
-  let traductor;
+  const letras = new TextEncoder(), lector = new TextDecoder();
   self.motorCartucho = {
-    abrir: (hz) => abrir(bytes, hz),
-    traducir: (proyecto) => (traductor ??= abrir(bytes, 0)).traducir(new TextEncoder().encode(proyecto)),
+    // El dueño del proyecto: todo cambio es una orden (ver motor/nucleo/src/editor.rs)
+    editor() {
+      const m = abrir(bytes);
+      const texto = (b) => lector.decode(b);
+      return {
+        orden: (o) => JSON.parse(texto(m.pedir('orden', letras.encode(JSON.stringify(o))))),
+        texto: () => texto(m.pedir('texto')),
+        paraSonar: (solo = -1) => m.pedir('para_sonar', null, solo),
+        suenan: (paso) => JSON.parse(texto(m.pedir('suenan', null, paso))),
+      };
+    },
+    // proyecto: lo que da paraSonar. que: número de patrón, o -1 para la canción. Devuelve el WAV, o
+    // el audio de cada lado si no se piden bits
+    async exportar(proyecto, { que, hz, mono, bits }) {
+      const m = abrir(bytes);
+      if (!m.mezclar(proyecto, que, hz)) throw new Error('No se pudo mezclar');
+      // De a un segundo de audio, para que la página siga respondiendo
+      while (m.x.avanzar(hz) < 1) await new Promise((r) => setTimeout(r));
+      const n = m.x.terminar(+mono);
+      if (bits) return m.pedir('a_wav', null, hz, bits);
+      return (mono ? [0] : [0, 1]).map((lado) => m.audio(lado, n).slice());
+    },
     async nodo(ac) {
       const texto = `(${definir})(${abrir})`;
       const vias = [

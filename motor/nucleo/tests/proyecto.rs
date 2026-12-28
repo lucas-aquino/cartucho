@@ -36,6 +36,6 @@ fn corrige_los_valores_dañados() {
 fn un_tono_no_se_pisa_consigo_mismo() {
     let mut p = Proyecto::de_valor(&leer("aventura.json")).unwrap();
     let n = |paso, tono, largo| Nota { paso, tono, fuerza: 1., largo };
-    p.patrones[0].poner(0, vec![n(4, 60, 2), n(0, 60, 8), n(0, 64, 8)]);
+    std::sync::Arc::make_mut(&mut p.patrones[0]).poner(0, vec![n(4, 60, 2), n(0, 60, 8), n(0, 64, 8)]);
     assert_eq!(p.patrones[0].notas(0), [n(0, 60, 4), n(0, 64, 8), n(4, 60, 2)]);
 }
