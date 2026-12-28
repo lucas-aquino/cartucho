@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:cartucho/almacen.dart';
 import 'package:cartucho/estudio.dart';
@@ -126,14 +128,14 @@ void main() {
     await t.tap(find.text('Proyecto nuevo'));
     await t.pump();
     expect(find.text('Proyecto 1'), findsOneWidget);
-    await t.tapAt(t.getTopLeft(find.bySemanticsLabel('Pasos de Moneda')) + const Offset(5, 20));
+    await t.tapAt(t.getTopLeft(find.bySemanticsLabel('Pasos de Caja')) + const Offset(5, 20));
     await t.pump();
-    expect(e.patrones[0]['d'][7][0], isNotNull);
+    expect(e.patrones[0]['d'][1][0], isNotNull);
     await t.tap(find.byTooltip('Deshacer'));
     await t.pump();
-    expect(e.patrones[0]['d'][7][0], null);
+    expect(e.patrones[0]['d'][1][0], null);
 
-    await t.enterText(find.byType(TextField), '999');
+    await t.enterText(find.byType(TextField).first, '999');
     await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pump();
     FocusManager.instance.primaryFocus?.unfocus();
@@ -152,6 +154,118 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(e.almacen.recientes, isEmpty);
     expect(find.text('Proyecto eliminado'), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('el rack: patrones, solo, loop, canales y pintar con el mouse', (t) async {
+    final e = await abrirApp(t);
+    e.nuevo();
+    await t.tap(find.byTooltip('Channel rack'));
+    await t.pump();
+    final caja = t.getTopLeft(find.bySemanticsLabel('Pasos de Bombo')) + const Offset(3, 20);
+
+    // Con el mouse se pinta arrastrando y es un solo paso del historial
+    final raton = await t.startGesture(caja, kind: PointerDeviceKind.mouse);
+    for (var i = 1; i < 5; i++) {
+      await raton.moveBy(Offset(t.view.physicalSize.width / 22, 0));
+    }
+    await raton.up();
+    await t.pump();
+    expect((e.patrones[0]['d'][0] as List).where((x) => x != null).length, greaterThan(2));
+    await t.tap(find.byTooltip('Deshacer'));
+    await t.pump();
+    expect((e.patrones[0]['d'][0] as List).where((x) => x != null), isEmpty);
+
+    // Con el dedo, un toque pone y otro saca
+    await t.tapAt(caja);
+    await t.pump();
+    expect((e.hay(0, 0), e.canal), (true, 0));
+    await t.tap(find.byTooltip(RegExp('Loop: repetir Bombo')));
+    await t.pump();
+    expect((e.patrones[0]['lp'][0], e.patrones[0]['u'][0]), (true, 4));
+    expect(find.bySemanticsLabel('Bombo, en loop'), findsOneWidget);
+
+    // El instrumento ya elegido queda solo; otra vez, vuelven todos
+    await t.tap(find.bySemanticsLabel('Bombo, en loop'));
+    await t.pump();
+    expect(e.proyecto['suena'].where((x) => x == true).length, 1);
+    await t.tap(find.bySemanticsLabel('Bombo, solo, en loop'));
+    await t.pump();
+    expect(e.proyecto['suena'].contains(false), false);
+
+    await t.tap(find.byTooltip('Copiar patrón'));
+    await t.tap(find.byTooltip('Agregar patrón'));
+    await t.pump();
+    expect(e.patron, 1);
+    await t.tap(find.byTooltip('Pegar patrón'));
+    await t.pump();
+    expect(e.hay(0, 0), true);
+    await t.tap(find.byTooltip('Cambiar el nombre del patrón'));
+    await t.pump();
+    await t.enterText(find.byType(TextField).at(1), 'Estribillo');
+    await t.tap(find.byTooltip('Cambiar el nombre del patrón'));
+    await t.pump();
+    expect(e.patrones[1]['name'], 'Estribillo');
+    expect(find.text('Estribillo'), findsOneWidget);
+    await t.tap(find.byTooltip('Vaciar patrón'));
+    await t.pump();
+    expect(e.hay(0, 0), false);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('el mixer y el editor de instrumento', (t) async {
+    final e = await abrirApp(t, const Size(400, 2000));
+    e.nuevo();
+    await t.tap(find.byTooltip('Channel rack'));
+    await t.pump();
+    final num antes = e.proyecto['ch'][0]['vol'];
+    await t.drag(find.bySemanticsLabel('Volumen Bombo'), const Offset(0, 60));
+    await t.pump();
+    expect(e.proyecto['ch'][0]['vol'], lessThan(antes - .2));
+    await t.tap(find.byTooltip('Deshacer'));
+    await t.pump();
+    expect(e.proyecto['ch'][0]['vol'], antes, reason: 'un arrastre es un solo cambio');
+    await t.drag(find.bySemanticsLabel('Paneo Bombo'), const Offset(-60, 0));
+    await t.pump();
+    expect(e.proyecto['ch'][0]['pan'], lessThan(0));
+    final paneo = find.bySemanticsLabel('Paneo Bombo');
+    await t.tap(paneo);
+    await t.pump(const Duration(milliseconds: 80));
+    await t.tap(paneo);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(e.proyecto['ch'][0]['pan'], 0);
+    await t.tap(find.bySemanticsLabel('Silenciar Bombo'));
+    await t.pump();
+    expect(e.proyecto['suena'][0], false);
+
+    // Cada oscilador tiene lo suyo
+    final canal = e.canal;
+    await t.tap(find.bySemanticsLabel(RegExp('Oscilador 3, ')));
+    await t.pump();
+    await t.tap(find.byTooltip('Oscilador 3 encendido'));
+    await t.pump();
+    await t.tap(find.byTooltip('Sierra'));
+    await t.pump();
+    expect((e.proyecto['ch'][canal]['osc'][2]['on'], e.proyecto['ch'][canal]['osc'][2]['wave']), (true, 'saw'));
+    expect(e.proyecto['ch'][canal]['osc'][0]['wave'], isNot('saw'));
+
+    // El punto del ataque se arrastra desde el gráfico
+    final grafico = find.bySemanticsLabel(RegExp('Gráfico ADSR'));
+    final num ataque = e.proyecto['ch'][canal]['osc'][2]['attack'];
+    final ancho = t.getSize(grafico).width - 28;
+    await t.dragFrom(t.getTopLeft(grafico) + Offset(14 + ancho * .24 * sqrt(ataque), 16), Offset(ancho * .15, 0));
+    await t.pump();
+    expect(e.proyecto['ch'][canal]['osc'][2]['attack'], greaterThan(ataque + .2));
+
+    await t.tap(find.byTooltip('Duplicar instrumento'));
+    await t.pump();
+    expect(((e.proyecto['ch'] as List).length, e.canal), (9, 8));
+    await t.tap(find.byTooltip('Eliminar instrumento'));
+    await t.pump();
+    expect((e.proyecto['ch'] as List).length, 8);
+    expect(t.takeException(), null);
     await t.pump(const Duration(seconds: 5));
     await t.pumpWidget(const SizedBox());
   });

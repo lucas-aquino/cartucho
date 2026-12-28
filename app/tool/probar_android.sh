@@ -4,6 +4,8 @@ set -eu
 app=io.github.lucasaquino.cartucho
 adb install -r app/build/app/outputs/flutter-apk/app-release.apk
 adb logcat -c
+# En un emulador lento, los avisos de otras apps que no responden tapan la pantalla
+adb shell settings put global hide_error_dialogs 1
 
 mirar() {
   rm -f v.xml
@@ -53,6 +55,10 @@ sleep 2
 mirar; echo ---
 grep -q 'No se pudo' v.xml && fallo 'no abre el audio'
 
+grep -q 'Volumen general' v.xml || adb shell input swipe 500 1500 500 500 400
+sleep 1
+mirar; echo ---
+grep -q 'Volumen general' v.xml || fallo 'no está el mixer'
 tocar 'content-desc="Configuración"'
 mirar >/dev/null
 for _ in 1 2 3 4 5; do tocar 'medir el retraso'; done

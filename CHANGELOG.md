@@ -2,7 +2,7 @@
 
 ## En desarrollo
 
-- App para Android y Windows, en Flutter, con el mismo motor: inicio con los proyectos guardados, rack simple, exportar el proyecto e icono.
+- App para Android y Windows, en Flutter, con el mismo motor: inicio con los proyectos guardados, channel rack, mixer, editor de instrumento, metrónomo, exportar el proyecto e icono.
 
 ## v0.1.0 (28 de diciembre de 2026)
 

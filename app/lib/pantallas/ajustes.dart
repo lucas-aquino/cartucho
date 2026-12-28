@@ -66,6 +66,20 @@ class _AjustesState extends State<Ajustes> {
           ],
         ),
         Seccion(
+          titulo: 'Rack',
+          children: [
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                value: e.seguir,
+                onChanged: (v) => e.seguir = v,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Seguir la música', style: TextStyle(fontSize: 16)),
+              ),
+            ),
+          ],
+        ),
+        Seccion(
           titulo: 'Retraso del sonido',
           children: [
             Semantics(

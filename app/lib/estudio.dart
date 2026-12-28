@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -20,6 +21,16 @@ class Estudio extends ChangeNotifier {
   /// El proyecto de la lista que está abierto. Una demo sin tocar no tiene: entra en la lista con el primer cambio
   String? abierto;
   int patron = 0, canal = 0;
+
+  /// La pestaña del oscilador que se edita
+  int osc = 0;
+
+  /// Lo que se oye ahora
+  final pulso = Pulso();
+
+  /// El rack se deslizó a mano, o se eligió otro patrón: deja de seguir a la música hasta parar
+  bool deslizado = false, quieto = false;
+  bool metronomo = false, puedePegarPatron = false;
   bool sonando = false, cancion = false, puedeDeshacer = false, puedeRehacer = false;
 
   /// Para mostrar abajo de la pantalla
@@ -50,6 +61,7 @@ class Estudio extends ChangeNotifier {
   Json _tomar(Json r) {
     puedeDeshacer = r['deshacer'];
     puedeRehacer = r['rehacer'];
+    puedePegarPatron = r['puede_pegar_patron'];
     canal = canal.clamp(0, (proyecto['ch'] as List).length - 1);
     patron = patron.clamp(0, patrones.length - 1);
     cancion = proyecto['mode'] == 'song';
@@ -138,6 +150,7 @@ class Estudio extends ChangeNotifier {
 
   void tocar() {
     if (sonando) return parar();
+    deslizado = quieto = false;
     sonando = m.tocar(_que);
     if (!sonando) decir('No se pudo abrir la salida de audio. ${m.error}');
     notifyListeners();
@@ -162,11 +175,33 @@ class Estudio extends ChangeNotifier {
     if (sonando) m.seguir(_que);
   }
 
-  void elegirPatron(int i) {
+  /// [amano]: lo pidió quien usa la app, no la canción al avanzar
+  void elegirPatron(int i, {bool amano = true}) {
+    if (amano && sonando && cancion) quieto = true;
+    if (i != patron) deslizado = false;
     patron = i;
     if (sonando && !cancion) m.seguir(i);
     notifyListeners();
   }
+
+  void agregarPatron() => elegirPatron(editar('agregar_patron')['elegir'] ?? patron);
+
+  /// Una orden sobre el patrón a la vista
+  void alPatron(String orden, [Json datos = const {}]) => editar(orden, {'patron': patron, ...datos});
+
+  void alternarMetronomo() {
+    m.metronomo = metronomo = !metronomo;
+    notifyListeners();
+  }
+
+  bool get seguir => almacen.ajuste('seguir') ?? true;
+  set seguir(bool si) {
+    almacen.ajustar('seguir', si);
+    notifyListeners();
+  }
+
+  /// Pasos de lo que suena: la canción o el patrón
+  int get total => cancion ? proyecto['total'] : patrones[patron]['len'];
 
   void deshacer() => _viajar('deshacer');
   void rehacer() => _viajar('rehacer');
@@ -177,8 +212,26 @@ class Estudio extends ChangeNotifier {
   }
 
   /// Hace sonar un instrumento. Mientras se reproduce no, para no ensuciar lo que suena
-  void probar(int c) {
-    if (!sonando && !m.probar(c, proyecto['ch'][c]['base'])) decir('No se pudo abrir la salida de audio. ${m.error}');
+  void probar(int c, [double largo = .24]) {
+    if (sonando) return;
+    if (!m.probar(c, proyecto['ch'][c]['base'], largo)) decir('No se pudo abrir la salida de audio. ${m.error}');
+    pulso.despertar();
+  }
+
+  /// Para escuchar un cambio en el sonido: lo que dure hasta llegar al sostenido
+  void probarSonido() {
+    final prendidos = [
+      for (final o in proyecto['ch'][canal]['osc'])
+        if (o['on']) o,
+    ];
+    final tonal = prendidos.any((o) => o['sus'] > 0);
+    probar(canal, tonal ? (prendidos.map((o) => (o['attack'] + o['decay']) as num).reduce(max) + .15).clamp(.25, 1.5).toDouble() : .12);
+  }
+
+  /// Tocar el nombre en el rack: el que ya estaba elegido queda solo; otra vez, suenan todos
+  void tocarCanal(int c) {
+    editar('tocar_canal', {'canal': c, 'elegido': canal});
+    elegirCanal(c);
   }
 
   void elegirCanal(int c) {
@@ -187,18 +240,81 @@ class Estudio extends ChangeNotifier {
     probar(c);
   }
 
-  void cajita(int c, int paso) {
-    final d = patrones[patron]['d'][c] as List;
-    final habia = paso < d.length && d[paso] != null;
-    editar('paso', {'patron': patron, 'canal': c, 'paso': paso, 'poner': !habia});
-    if (!habia) probar(c);
+  /// Agrega, duplica o elimina, y elige el que corresponda
+  void cambiarCanales(String orden, [Json datos = const {}]) {
+    canal = editar(orden, datos)['elegir'] ?? canal;
+    notifyListeners();
   }
+
+  void elegirOsc(int i) {
+    osc = i;
+    notifyListeners();
+  }
+
+  void oscilador(String campo, Object valor, {bool vivo = true}) {
+    editar('oscilador', {'canal': canal, 'osc': osc, 'campo': campo, 'valor': valor, 'vivo': vivo});
+    if (!vivo) probarSonido();
+  }
+
+  /// Al soltar un control: anota en el historial lo que se fue cambiando
+  void confirmar() => editar('confirmar');
+
+  bool hay(int c, int paso) {
+    final d = patrones[patron]['d'][c] as List;
+    return paso < d.length && d[paso] != null;
+  }
+
+  /// Pone o saca un paso. Devuelve si lo puso. [vivo]: es parte de un trazo que se confirma al final
+  bool cajita(int c, int paso, {bool vivo = false}) {
+    final poner = !hay(c, paso);
+    canal = c;
+    pintar(c, paso, poner, vivo: vivo);
+    if (poner) probar(c);
+    return poner;
+  }
+
+  void pintar(int c, int paso, bool poner, {bool vivo = true}) =>
+      editar('paso', {'patron': patron, 'canal': c, 'paso': paso, 'poner': poner, 'vivo': vivo});
 
   @override
   void dispose() {
     guardarYa();
     m.cerrar();
     aviso.dispose();
+    pulso.dispose();
     super.dispose();
+  }
+}
+
+/// Lo que se oye, cuadro a cuadro. Va aparte para redibujar solo lo que se mueve.
+class Pulso extends ChangeNotifier {
+  /// El paso que suena del patrón a la vista, o -1
+  int paso = -1;
+
+  /// Por dónde va la canción o el patrón, o -1
+  int posicion = -1;
+
+  /// Los medidores de los 16 canales y de la salida, de 0 a 1
+  final niveles = List.filled(17, 0.0);
+
+  /// Lo pone quien lleva el reloj
+  void Function()? alDespertar;
+  void despertar() => alDespertar?.call();
+
+  /// Suben al instante y bajan suave. Devuelve si algo se mueve
+  bool medir(List<double> picos) {
+    var vivos = false;
+    for (var i = 0; i < 17; i++) {
+      final v = max(min(1.0, sqrt(picos[i]) * 1.1), niveles[i] - .03);
+      niveles[i] = v < .1 && picos[i] < .016 ? 0 : v;
+      vivos = vivos || niveles[i] > 0;
+    }
+    return vivos;
+  }
+
+  void mover(int posicion, int paso) {
+    this.posicion = posicion;
+    this.paso = paso;
+    notifyListeners();
   }
 }
