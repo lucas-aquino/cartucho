@@ -4,7 +4,7 @@ Secuenciador de 8 bits para el navegador. Armas ritmos en un channel rack, dise�
 
 **[Abrir Cartucho](https://lucas-aquino.github.io/cartucho/)**
 
-![Cartucho con la demo Aventura sonando](docs/cartucho.png)
+![Channel rack, piano roll y canción con la demo Aventura sonando](docs/cartucho.png)
 
 ## Cómo usarlo
 
