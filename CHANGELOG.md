@@ -1,6 +1,6 @@
 # Cambios
 
-## En desarrollo
+## v0.1.0 (28 de diciembre de 2026)
 
 - Motor nuevo, hecho en Rust. Se encarga del sonido, las reglas de edición, el deshacer y la exportación a WAV, y reemplaza al anterior.
 - Las melodías se ven en miniatura en el channel rack y en los bloques de la canción. Al tocarlas en el rack se abren en el piano roll.
@@ -22,9 +22,7 @@
 - Contador de beats y tiempo en la barra; al tocarlo suena el metrónomo.
 - El BPM pasa arriba, junto a los selectores.
 
-## v0.1.0: actualización del piano roll
-
-Todavía sin publicar.
+Piano roll:
 
 - Piano roll en su propia pantalla completa, pensado para usarlo con los dedos.
 - Zoom horizontal y vertical por separado con dos dedos, y barras de desplazamiento.
