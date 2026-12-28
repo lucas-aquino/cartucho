@@ -1,4 +1,4 @@
-# Cartucho
+# <img src="docs/logo.svg" width="40" alt=""> Cartucho
 
 Secuenciador de 8 bits para el navegador. Armas ritmos en un channel rack, diseñas tus propios sonidos y ordenas los patrones en tracks hasta tener una canción, todo con el timbre de las consolas clásicas.
 

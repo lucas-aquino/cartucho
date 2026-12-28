@@ -2,6 +2,7 @@
 
 ## En desarrollo
 
+- Logo propio, y un inicio más limpio: sin barra de reproducción ni gráfico.
 - Mover o crear notas ya no las hace sonar mientras se reproduce la música.
 - Barra flotante para cambiar de pantalla: inicio, channel rack, piano roll, canción, exportar y configuración.
 - Varios proyectos guardados en el navegador, con recientes, guardar como y cargar desde un archivo.
