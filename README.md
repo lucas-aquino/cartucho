@@ -14,7 +14,7 @@ Al abrirlo aparece una canción de ejemplo: pulsa el botón dorado o la barra es
 
 ## Qué puedes hacer
 
-- **Channel rack:** hasta 16 instrumentos y 8 patrones que crecen de 16 en 16 pasos, con swing.
+- **Channel rack:** hasta 16 instrumentos y 8 patrones que se alargan solos al agregar notas, con swing.
 - **Sonidos propios:** hasta 3 osciladores por instrumento. Cada uno tiene su onda, volumen, afinación, ADSR, barrido de tono, vibrato y arpegio.
 - **7 ondas:** pulso de 12 %, pulso de 25 %, cuadrada, triangular, sierra, ruido y metálica.
 - **ADSR visual:** arrastra los puntos del gráfico para dar forma al sonido.
