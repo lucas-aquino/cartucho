@@ -2,6 +2,9 @@
 
 ## En desarrollo
 
+- Los patrones tienen nombre, se eligen en una lista y se agregan con el botón + (hasta 64).
+- Loop por instrumento: repite lo que tiene hasta completar el patrón.
+- Línea suave cada 4 beats para separar los compases.
 - Los patrones ya no tienen tope de 32 pasos: el largo se ajusta solo a las notas, desde 8 pasos y de 8 en 8.
 - El rack muestra 16 pasos y se desliza con su propia barra; al final hay 4 beats (16 pasos) apagados para seguir agregando.
 - La canción se arma en su propia pantalla, con los patrones como bloques en 8 tracks, ampliables hasta 16.
