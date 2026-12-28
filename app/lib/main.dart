@@ -13,6 +13,7 @@ import 'estudio.dart';
 import 'iconos.dart';
 import 'motor.dart';
 import 'pantallas/ajustes.dart';
+import 'pantallas/cancion.dart';
 import 'pantallas/exportar.dart';
 import 'pantallas/inicio.dart';
 import 'pantallas/piano.dart';
@@ -41,6 +42,7 @@ enum Pantalla {
   inicio(Icono.inicio, 'Inicio'),
   rack(Icono.rack, 'Channel rack'),
   piano(Icono.piano, 'Piano roll'),
+  cancion(Icono.cancion, 'Canción'),
   exportar(Icono.exportar, 'Exportar'),
   ajustes(Icono.ajustes, 'Configuración');
 
@@ -60,7 +62,7 @@ class Marco extends StatefulWidget {
 
 class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   Estudio get e => widget.e;
-  late final _rollo = Rollo(e);
+  late final _rollos = {Pantalla.piano: Rollo(e), Pantalla.cancion: Rollo(e, cancion: true)};
   late final Ticker _reloj = createTicker(_cuadro);
   Timer? _borrarAviso;
   int _ultimo = 0, _callado = 0;
@@ -84,7 +86,9 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
     e.aviso.removeListener(_avisar);
     _reloj.dispose();
     _borrarAviso?.cancel();
-    _rollo.dispose();
+    for (final r in _rollos.values) {
+      r.dispose();
+    }
     e.dispose();
     super.dispose();
   }
@@ -152,8 +156,10 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
   void _ir(Pantalla p) {
     FocusManager.instance.primaryFocus?.unfocus();
     if (p == Pantalla.inicio) e.parar();
-    if (p != _ahora && _ahora == Pantalla.piano) _rollo.cerrar();
-    if (p != _ahora && p == Pantalla.piano) _rollo.abrir();
+    if (p != _ahora) {
+      _rollos[_ahora]?.cerrar();
+      _rollos[p]?.abrir();
+    }
     setState(() => _ahora = p);
   }
 
@@ -178,7 +184,8 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
                   builder: (_, _) => switch (_ahora) {
                     Pantalla.inicio => Inicio(e, alAbrir: () => _ir(Pantalla.rack)),
                     Pantalla.rack => Rack(e, alPiano: () => _ir(Pantalla.piano)),
-                    Pantalla.piano => Piano(_rollo),
+                    Pantalla.piano => Piano(_rollos[Pantalla.piano]!),
+                    Pantalla.cancion => Cancion(_rollos[Pantalla.cancion]!),
                     Pantalla.exportar => Exportar(e),
                     Pantalla.ajustes => Ajustes(e),
                   },
@@ -188,8 +195,8 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
               Positioned(
                 left: 16,
                 right: 16,
-                // En el piano roll, arriba de las herramientas
-                bottom: MediaQuery.paddingOf(context).bottom + (costado ? 16 : 84) + (_ahora == Pantalla.piano ? (costado ? 90 : 150) : 0),
+                // En las grillas, arriba de las herramientas
+                bottom: MediaQuery.paddingOf(context).bottom + (costado ? 16 : 84) + (_rollos.containsKey(_ahora) ? (costado ? 90 : 150) : 0),
                 child: IgnorePointer(
                   child: ValueListenableBuilder(
                     valueListenable: e.aviso,

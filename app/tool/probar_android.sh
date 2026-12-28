@@ -68,6 +68,15 @@ antes=$(notas)
 tocar 'Notas de '
 mirar; echo ---
 [ "$(notas)" != "$antes" ] || fallo 'el piano roll no responde al toque'
+tocar 'content-desc="Canción"'
+mirar; echo ---
+grep -q 'Patrones de la canción: [1-9]' v.xml || fallo 'no está la canción'
+tocar 'content-desc="Tocar"'
+sleep 3
+tocar 'content-desc="Tocar"'
+sleep 1
+mirar >/dev/null
+grep -q 'No se pudo' v.xml && fallo 'no suena la canción'
 tocar 'content-desc="Configuración"'
 mirar >/dev/null
 for _ in 1 2 3 4 5; do tocar 'medir el retraso'; done
