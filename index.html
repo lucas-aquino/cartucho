@@ -436,7 +436,7 @@ const roll=()=>{if(!RO&&!SO){mini();return miniS()}bound();const[x,w,h]=size(V),
  const o=gk!==null&&a.find(o=>key(o)==gk),near=s=>o&&X(s)>X(o.s)-24&&X(s)<Math.max(X(end(o))+4,X(o.s)+62);
  const gap=Z.cw*4>=30?4:Z.cw*16>=30?16:64;for(let s=s0;s<=s1;s++)if((SO?s%gap==0:s%4==0||Z.cw>=34)&&!near(s)){x.fillStyle=s%4?K('#9b6a70'):K('#f7ebe0');x.fillText(SO?s/4+1:s+1,X(s)+5,RUL/2)}
  x.fillStyle='#4fc46a';x.fillRect(X(bar),0,2,GB);x.beginPath();x.moveTo(X(bar)-10,0);x.lineTo(X(bar)+12,0);x.lineTo(X(bar)+12,8);x.lineTo(X(bar)+1,19);x.lineTo(X(bar)-10,8);x.fill();
- if(o){const A=X(o.s),B=X(end(o)),bt=b=>Math.floor(b/4)+1+(b%4?'.'+(b%4+1):''),e=end(o),p=SO?bt(o.s):o.s+1,u=SO?e%4?bt(e-1):e/4:e,c=K('#fff3cf');x.fillStyle=c;x.fillRect(A-1,0,2,h);x.fillRect(B-1,0,2,h);x.font='700 14px Archivo,sans-serif';x.textAlign='center';
+ if(o){const A=X(o.s),B=X(end(o)),bt=b=>Math.floor(b/4)+1+(b%4?'.'+(b%4+1):''),e=end(o),p=SO?bt(o.s):o.s+1,u=SO?e%4?Math.floor(e/4)+1+'.'+e%4:e/4:e,c=K('#fff3cf');x.fillStyle=c;x.fillRect(A-1,0,2,h);x.fillRect(B-1,0,2,h);x.font='700 14px Archivo,sans-serif';x.textAlign='center';
   const tag=(s,l)=>{const W=x.measureText(s).width+12;l=clamp(l==1?B-W:A,KW,w-W);x.fillStyle=c;x.fillRect(l,4,W,RUL-8);x.fillStyle='#2b1216';x.fillText(s,l+W/2,RUL/2+1)};
   if(u==p)tag(String(p),0);else if(B-A<58)tag(p+'–'+u,0);else{tag(String(p),0);tag(String(u),1)}x.textAlign='left'}
  x.restore();
@@ -457,14 +457,14 @@ const save=l=>{if(SO)S.clips=lone(l).map(o=>({t:TOP-o.n,s:o.s,l:o.l,p:o.p,o:o.o|
 const root=n=>{if(!SO)S.ch[sel].base=n};
 const at=p=>({s:clamp(Math.floor((p.x-KW+Z.x)/Z.cw),0,len()-1),n:clamp(TOP-Math.floor((p.y-RUL+Z.y)/Z.rh),LOW,TOP),cx:p.x-KW+Z.x,cy:p.y-RUL+Z.y});
 // Mueve notas de una lista; si caen sobre una igual, la reemplazan
-const shifted=(l,ks,ds,dn)=>{const g=l.filter(o=>ks.has(key(o))),S1=g.map(o=>o.s),N=g.map(o=>o.n);ds=clamp(ds,-Math.min(...S1),len()-1-Math.max(...S1));dn=clamp(dn,LOW-Math.min(...N),TOP-Math.max(...N));const m=g.map(o=>({...o,s:o.s+ds,n:o.n+dn}));return{l:[...l.filter(o=>!ks.has(key(o))),...m],ks:new Set(m.map(key)),dn}};
+const shifted=(l,ks,ds,dn)=>{const g=l.filter(o=>ks.has(key(o))),S1=g.map(o=>o.s),N=g.map(o=>o.n);ds=clamp(ds,-Math.min(...S1),len()-1-Math.max(...S1));dn=clamp(dn,LOW-Math.min(...N),TOP-Math.max(...N));const m=g.map(o=>({...o,s:o.s+ds,n:o.n+dn}));return{l:[...l.filter(o=>!ks.has(key(o))),...m],ks:new Set(m.map(key)),ds,dn}};
 // Con el dedo, el área que responde es más grande que la nota: un poco arriba, abajo y a los lados.
 // out: se tocó al costado; si se arrastra vale como tocar la nota, si es solo un toque vale el lugar exacto
 let fat=false;
 const near=q=>{const k=fat?1:.35,up=Math.min(Math.max(0,(48-Z.rh)/2),Z.rh*.45)*k,rt=tool=='sel'?0:24*k,lf=tool=='sel'?0:14*k;let hit=null,m=1e9;
  for(const o of seen()){const x0=o.s*Z.cw,x1=end(o)*Z.cw,y0=(TOP-o.n)*Z.rh,l=x0-q.cx,g=q.cx-x1,dy=Math.max(0,y0-q.cy,q.cy-y0-Z.rh);if(l>lf||g>rt||dy>up)continue;const dx=Math.max(0,l,g);if(dx+dy<m){m=dx+dy;hit={o,out:dx>0}}}return hit};
 // Pasos o tonos recorridos: hay que mover el dedo a propósito para que cuente
-const went=(d,u)=>Math.abs(d)<Math.max(u*.5,fat?14:0)?0:Math.round(d/u);
+const went=(d,u,free)=>!free&&Math.abs(d)<Math.max(u*.5,fat?14:0)?0:Math.round(d/u);
 const begin=p=>{guide(null);const l=list(),q=at(p),{h:gh,vl}=area();act={base:list(),b0:S.ch[sel].base,keep:[...ns],p,q,l};
  if(vl&&p.y>=RUL+gh){act.t='vel';return drag(p)}
  if(p.y<RUL||fat&&p.y<RUL+14&&Math.abs(q.cx-head()*Z.cw)<24){act.t='rule';return drag(p)}
@@ -487,9 +487,9 @@ const drag=p=>{if(!act)return;if(act.t=='wait'){if(Math.hypot(p.x-act.p.x,p.y-ac
  if(t=='key'){if(q.n!=act.key){act.key=q.n;ear(q.n);roll()}return}
  if(!act.mv)return;
  if(t=='box'){act.box=[act.q.cx,act.q.cy,q.cx,q.cy];const[l,r]=[act.q.cx,q.cx].sort((m,n)=>m-n),[u,d]=[act.q.cy,q.cy].sort((m,n)=>m-n);ns=new Set(seen().filter(o=>{const y=(TOP-o.n)*Z.rh;return o.s*Z.cw<r&&end(o)*Z.cw>l&&y<d&&y+Z.rh>u}).map(key));return paintR()}
- if(t=='size'){const d=went(q.cx-act.q.cx,Z.cw);if(d!==act.d){act.d=d;save((act.l.map(o=>act.ks.has(key(o))?{...o,l:clamp(end(o)-o.s+d,1,len()-o.s)}:o)));if(!SO)last=clamp(end(act.o)-act.o.s+d,1,len()-act.o.s);roll()}return}
- if(t=='new'){const o=act.o,v=clamp(SO?Math.max(plen(),Math.ceil((q.s-o.s+1)/4)*4):q.s-o.s+1,1,len()-o.s),n=clamp(act.q.n-went(q.cy-act.q.cy,Z.rh),LOW,TOP);if(went(q.cx-act.q.cx,Z.cw)||act.len){act.len=true;o.l=v;if(!SO)last=v}if(o.n!=n){o.n=n;root(n);ear(n)}save(([...act.base,o]));guide(key(o));return roll()}
- const u=SO?4:1,ds=went(q.cx-act.q.cx,Z.cw*u)*u,dn=-went(q.cy-act.q.cy,Z.rh);if(ds==act.ds&&dn==act.dn)return;const m=shifted(act.l,act.ks,ds,dn);if(m.dn!==act.rn||ds!=act.ds)ear(act.o.n+m.dn);Object.assign(act,{ds,dn,rn:m.dn});save((m.l));if(ns.size||tool=='sel')ns=m.ks;if(act.nu)guide([...m.ks][0]);roll()};
+ if(t=='size'){const d=went(q.cx-act.q.cx,Z.cw,act.fx);if(d)act.fx=true;if(d!==act.d){act.d=d;save((act.l.map(o=>act.ks.has(key(o))?{...o,l:clamp(end(o)-o.s+d,1,len()-o.s)}:o)));if(!SO)last=clamp(end(act.o)-act.o.s+d,1,len()-act.o.s);roll()}return}
+ if(t=='new'){const o=act.o,v=clamp(SO?Math.max(plen(),q.s-o.s+1):q.s-o.s+1,1,len()-o.s),n=clamp(act.q.n-went(q.cy-act.q.cy,Z.rh),LOW,TOP);if(went(q.cx-act.q.cx,Z.cw)||act.len){act.len=true;o.l=v;if(!SO)last=v}if(o.n!=n){o.n=n;root(n);ear(n)}save(([...act.base,o]));guide(key(o));return roll()}
+ const ds=went(q.cx-act.q.cx,Z.cw,act.fx),dn=-went(q.cy-act.q.cy,Z.rh);if(ds)act.fx=true;if(ds==act.ds&&dn==act.dn)return;const m=shifted(act.l,act.ks,ds,dn);if(m.dn!==act.rn||ds!=act.ds)ear(act.o.n+m.dn);Object.assign(act,{ds,dn,rn:m.dn});save((m.l));if(ns.size||tool=='sel')ns=m.ks;if(act.nu)guide([...m.ks][0]);else if(SO)guide(key({s:act.o.s+m.ds,n:act.o.n+m.dn}));roll()};
 const finish=()=>{if(!act)return;if(act.t=='wait'||act.out&&!act.mv)act.make();const{t,mv,o,nu}=act;
  if(!mv&&!nu&&(t=='move'||t=='size')&&tool!='hand'){const k=key(o);if(tool=='draw'){save((list().filter(x=>key(x)!=k)));ns.delete(k)}else ns.has(k)?ns.delete(k):ns.add(k)}
  if(!mv&&t=='box')ns.clear();
