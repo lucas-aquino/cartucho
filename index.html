@@ -438,7 +438,7 @@ M.addEventListener('change',e=>{if(si(e)>=0)commit()});
 M.addEventListener('dblclick',e=>{const i=si(e);if(i>=0&&e.target.className=='pan'){S.ch[i].pan=0;commit()}});
 R.addEventListener('keydown',e=>{const c=cell(e);if(!c)return;const d={ArrowRight:1,ArrowLeft:-1}[e.key],n={ArrowUp:1,ArrowDown:-1}[e.key];
  if(d){e.preventDefault();e.target.parentNode.children[c[1]+d]?.focus()}
- if(n){e.preventDefault();const x=S.pats[cur].d[c[0]][c[1]];if(x){const l=[x,...(x[3]||[])];if(l.every(y=>y[0]+n>=24&&y[0]+n<=107))l.forEach(y=>y[0]+=n);sel=c[0];fit();hit(c[0],x[0]);commit()}}});
+ if(n){e.preventDefault();const x=S.pats[cur].d[c[0]][c[1]];if(x){const l=[x,...(x[3]||[])];if(l.every(y=>y[0]+n>=24&&y[0]+n<=107))l.forEach(y=>y[0]+=n);sel=c[0];fit();if(!playing)hit(c[0],x[0]);commit()}}});
 
 /* ---------- Editor ---------- */
 $('waves').innerHTML=Object.entries(WAVES).map(([k,n])=>`<button data-w="${k}" title="${n}" aria-label="${n}"><svg viewBox="0 0 44 18" aria-hidden="true"><path d="${PATH[k]}"/></svg></button>`).join('');
@@ -536,7 +536,8 @@ for(const[b,ax,vert]of[[BH,'x',false],[BV,'y',true]]){let g=null;
  b.onpointerup=b.onpointercancel=()=>{g=null}}
 
 /* Edición */
-const ear=(n,v=1)=>{if(!SO)hit(sel,n,v)};
+// Al editar se escucha la nota, salvo si la música está sonando. Las teclas del piano suenan siempre
+const ear=(n,v=1,key=false)=>{if(!SO&&(key||!playing))hit(sel,n,v)};
 const save=l=>{if(SO)S.clips=lone(l).map(o=>({t:TOP-o.n,s:o.s,l:o.l,p:o.p,o:o.o||0}));else S.pats[cur].d[sel]=pack(l)};
 const root=n=>{if(!SO)S.ch[sel].base=n};
 const at=p=>({s:clamp(Math.floor((p.x-KW+Z.x)/Z.cw),0,len()-1),n:clamp(TOP-Math.floor((p.y-RUL+Z.y)/Z.rh),LOW,TOP),cx:p.x-KW+Z.x,cy:p.y-RUL+Z.y});
@@ -553,7 +554,7 @@ const begin=p=>{guide(null);if(!SO)save(list());const l=list(),q=at(p),{h:gh,vl}
  if(vl&&p.y>=RUL+gh){act.t='vel';return drag(p)}
  if(p.y<RUL||fat&&p.y<RUL+14&&Math.abs(q.cx-head()*Z.cw)<24){act.t='rule';return drag(p)}
  if(p.x<KW&&SO){act.t='ms';act.k=q.cy-(TOP-q.n)*Z.rh<13?null:p.x<28?'tm':'ts';return}
- if(p.x<KW){act.t='key';act.key=q.n;ear(q.n);return roll()}
+ if(p.x<KW){act.t='key';act.key=q.n;ear(q.n,1,true);return roll()}
  const add=n=>{l.push(n);save((l));act.l=list();act.o=n;root(n.n);ear(n.n);act.nu=true;guide(key(n))};
  // La manito crea notas de 4 pasos y las deja elegidas; el lápiz repite el último largo
  // En la canción, un toque pone el patrón elegido justo en ese beat
@@ -570,7 +571,7 @@ const drag=p=>{if(!act)return;if(act.t=='wait'){if(Math.hypot(p.x-act.p.x,p.y-ac
  if(t=='vel'){const{h:gh,vl}=area(),v=clamp(1-(p.y-RUL-gh-6)/(vl-6),.05,1),l=list(),far=s=>Math.abs((s+.5)*Z.cw-q.cx),c=[...new Set(seen().map(o=>o.s))].sort((a,b)=>far(a)-far(b))[0],h=c>=0&&far(c)<=Math.max(Z.cw*.5,fat?30:0)?l.filter(o=>o.s==c):[],g=h.filter(o=>ns.has(key(o)));(g.length?g:h).forEach(o=>o.v=v);save((l));return roll()}
  if(t=='ms')return;
  if(t=='rule'){const s=clamp(Math.round(q.cx/Z.cw),0,len()-1);if(s!=ins||!act.sk){act.sk=true;ins=s;seek(SO?s*4:s)}return roll()}
- if(t=='key'){if(q.n!=act.key){act.key=q.n;ear(q.n);roll()}return}
+ if(t=='key'){if(q.n!=act.key){act.key=q.n;ear(q.n,1,true);roll()}return}
  if(!act.mv)return;
  if(t=='box'){act.box=[act.q.cx,act.q.cy,q.cx,q.cy];const[l,r]=[act.q.cx,q.cx].sort((m,n)=>m-n),[u,d]=[act.q.cy,q.cy].sort((m,n)=>m-n);ns=new Set(seen().filter(o=>{const y=(TOP-o.n)*Z.rh;return o.s*Z.cw<r&&end(o)*Z.cw>l&&y<d&&y+Z.rh>u}).map(key));return paintR()}
  if(t=='size'){const d=went(q.cx-act.q.cx,Z.cw,act.fx);if(d)act.fx=true;if(d!==act.d){act.d=d;save((act.l.map(o=>act.ks.has(key(o))?{...o,l:clamp(end(o)-o.s+d,1,len()-o.s)}:o)));if(!SO)last=clamp(end(act.o)-act.o.s+d,1,len()-act.o.s);roll()}return}
