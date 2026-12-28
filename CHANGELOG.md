@@ -2,6 +2,8 @@
 
 ## En desarrollo
 
+- Las melodías se ven en miniatura en el channel rack y en los bloques de la canción. Al tocarlas en el rack se abren en el piano roll.
+- Los bloques de la canción muestran el nombre del patrón.
 - Al pegar notas, el patrón se alarga para que entren todas completas.
 - Logo propio, y un inicio más limpio: sin barra de reproducción ni gráfico.
 - Mover o crear notas ya no las hace sonar mientras se reproduce la música.
