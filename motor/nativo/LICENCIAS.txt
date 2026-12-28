@@ -3,5 +3,8 @@ La app nativa incluye, además de lo que indica motor/LICENCIAS.txt:
 - cpal: Apache-2.0, https://github.com/RustAudio/cpal
 - ndk: MIT o Apache-2.0, https://github.com/rust-mobile/ndk
 - Flutter: BSD de 3 cláusulas, https://github.com/flutter/flutter/blob/master/LICENSE
+- flutter_svg y vector_graphics: MIT y BSD, https://github.com/flutter/packages
+- file_picker: MIT, https://github.com/miguelpruivo/flutter_file_picker
+- Geist: SIL Open Font License 1.1, https://github.com/vercel/geist-font
 
 El texto de Apache-2.0 está en https://www.apache.org/licenses/LICENSE-2.0

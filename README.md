@@ -62,7 +62,7 @@ Todo se sintetiza en vivo, sin samples, con un motor propio hecho en Rust:
 - `lib/lamejs.js`: el codificador de MP3. Se carga solo al exportar en ese formato.
 - `motor/`: el motor, en Rust. Tiene los proyectos, las reglas de edición, el sonido y la exportación a WAV.
 - `lib/motor.js`: ese motor listo para el navegador. Se genera con `motor/web/armar.sh`.
-- `app/`: una prueba de la app para Android y Windows, en Flutter.
+- `app/`: la app para Android y Windows, en Flutter. Está en desarrollo.
 - `index-granate.html`: copia de una versión anterior con el diseño granate original.
 - `CHANGELOG.md`: qué cambió en cada versión.
 

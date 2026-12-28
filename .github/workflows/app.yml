@@ -1,8 +1,9 @@
-name: Prueba de la app
+name: App
 
 on:
   push:
-    branches: ['feature/*flutter*']
+    branches: ['feature/app*', 'fix/app*', develop]
+    paths: ['app/**', 'motor/**', '.github/workflows/app.yml']
   workflow_dispatch:
 
 permissions:
@@ -25,19 +26,31 @@ jobs:
           cargo ndk -P 26 -t arm64-v8a -t armeabi-v7a -o ../app/android/app/src/main/jniLibs build --release --locked -p cartucho-nativo
       - name: App
         working-directory: app
-        run: flutter build apk --release --target-platform android-arm64,android-arm
+        env:
+          FIRMA: ${{ secrets.FIRMA }}
+        run: |
+          if [ -n "$FIRMA" ]; then
+            export FIRMA_ARCHIVO="$RUNNER_TEMP/firma.p12" FIRMA_CLAVE="${FIRMA%%:*}"
+            echo "::add-mask::$FIRMA_CLAVE"
+            echo "${FIRMA#*:}" | base64 -d > "$FIRMA_ARCHIVO"
+          else
+            echo "::warning::Sin la firma fija: para instalar esta versión hay que desinstalar la anterior"
+          fi
+          flutter build apk --release --target-platform android-arm64,android-arm --build-number "$GITHUB_RUN_NUMBER"
+          rm -f "$RUNNER_TEMP/firma.p12"
       - name: El motor quedó adentro
         run: |
           unzip -l app/build/app/outputs/flutter-apk/app-release.apk | tee lista.txt | grep '\.so'
           grep -q lib/arm64-v8a/libcartucho.so lista.txt
           grep -q lib/armeabi-v7a/libcartucho.so lista.txt
+          mkdir entrega
+          cp app/build/app/outputs/flutter-apk/app-release.apk entrega/cartucho.apk
+          cp motor/LICENCIAS.txt entrega/
+          cp motor/nativo/LICENCIAS.txt entrega/LICENCIAS-app.txt
       - uses: actions/upload-artifact@v4
         with:
           name: cartucho-android
-          path: |
-            app/build/app/outputs/flutter-apk/app-release.apk
-            motor/LICENCIAS.txt
-            motor/nativo/LICENCIAS.txt
+          path: entrega
 
   # Abre la app en un Android emulado y mira que salga sonido
   emulador:

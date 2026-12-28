@@ -29,11 +29,20 @@ android {
         versionName = flutter.versionName
     }
 
+    // La firma fija la pone GitHub (ver app/README.md). Sin ella, la de pruebas de cada equipo
+    val firma = System.getenv("FIRMA_ARCHIVO")?.takeIf { it.isNotEmpty() }
+    if (firma != null) {
+        signingConfigs.create("fija") {
+            storeFile = file(firma)
+            storePassword = System.getenv("FIRMA_CLAVE")
+            keyAlias = "cartucho"
+            keyPassword = System.getenv("FIRMA_CLAVE")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (firma != null) "fija" else "debug")
         }
     }
 }
