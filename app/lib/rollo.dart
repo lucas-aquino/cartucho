@@ -6,12 +6,28 @@ import 'package:flutter/painting.dart';
 
 import 'estudio.dart';
 import 'motor.dart';
-import 'notas.dart';
+import 'notas.dart' as notas_;
 
 enum Herramienta { lapiz, mano, varias }
 
 /// Qué hace el dedo desde que toca hasta que suelta
-enum Que { regla, tecla, fuerza, espera, recuadro, nueva, mover, estirar }
+enum Que { regla, tecla, track, fuerza, espera, recuadro, nueva, mover, estirar }
+
+/// Una nota del piano roll o un bloque de la canción.
+class Nota {
+  const Nota(this.paso, this.tono, this.largo, {this.fuerza = 1, this.patron = 0, this.desde = 0});
+
+  /// Dónde empieza y cuánto dura: en pasos, o en beats en la canción
+  final int paso, largo;
+
+  /// La fila: el tono, o el track en la canción
+  final int tono;
+  final double fuerza;
+
+  /// Qué patrón es y desde qué beat suyo suena, si es un bloque
+  final int patron, desde;
+  int get fin => paso + largo;
+}
 
 class Acto {
   Acto(this.que, this.inicio, this.q, this.antes);
@@ -28,6 +44,9 @@ class Acto {
   int tecla = -1, pasos = 0, tonos = 0, largo0 = 1;
   int? largo, subio;
 
+  /// En un track: silencio_track o solo_track
+  String? boton;
+
   /// gesto: el motor lo está siguiendo. al costado: tocó cerca de la nota, no encima
   bool gesto = false, movido = false, fijo = false, creada = false, costado = false;
   Rect? recuadro;
@@ -36,18 +55,31 @@ class Acto {
 /// Un punto de la grilla: paso, tono, y su posición en píxeles sin contar el desplazamiento
 typedef Lugar = ({int paso, int tono, double x, double y});
 
-/// La grilla de notas: qué se ve, qué está elegido y qué hacen los dedos. No dibuja ni sabe de botones.
+/// La grilla del piano roll y de la canción: qué se ve, qué está elegido y qué hacen los dedos. No dibuja ni sabe de botones.
 class Rollo extends ChangeNotifier {
-  Rollo(this.e);
+  Rollo(this.e, {this.cancion = false}) : pasoAncho = cancion ? 18 : 40, fila = cancion ? 44 : 30;
   final Estudio e;
 
-  /// Alto de la regla y ancho del teclado
-  static const regla = 38.0, teclas = 46.0, bajo = 24, alto = 107;
+  /// En la canción cada fila es un track y cada columna un beat; en las notas, un tono y un paso
+  final bool cancion;
+
+  /// Alto de la regla
+  static const regla = 38.0;
+
+  /// Ancho del teclado, o de los nombres de los tracks
+  double get teclas => cancion ? 58 : 46;
+  int get bajo => cancion ? 0 : 24;
+  int get alto => cancion ? (e.proyecto['tracks'] as int) - 1 : 107;
+  int get filas => alto - bajo + 1;
+
+  /// Cuántas filas hay arriba de esta: los tonos van de abajo hacia arriba y los tracks al revés
+  int renglon(int tono) => cancion ? tono : alto - tono;
+  int _tono(int renglon) => (cancion ? renglon : alto - renglon).clamp(bajo, alto);
 
   Size medida = Size.zero;
 
   /// Ancho de un paso, alto de un tono y desplazamiento
-  double pasoAncho = 40, fila = 30, x = 0, y = 0;
+  double pasoAncho, fila, x = 0, y = 0;
   Herramienta herramienta = Herramienta.lapiz;
   Set<int> elegidas = {};
 
@@ -72,16 +104,27 @@ class Rollo extends ChangeNotifier {
   Json get patron => e.patrones[e.patron];
   int get largo => patron['len'];
 
-  /// Las cajitas a la vista: las del patrón y 16 apagadas
-  int get cuantos => min(1024, largo + 16);
-  List<int> get _lugar => [e.patron, e.canal];
+  /// Las columnas a la vista: el patrón y 16 cajitas apagadas, o la canción y lugar para seguirla
+  int get cuantos {
+    if (!cancion) return min(1024, largo + 16);
+    final fin = notas.fold(0, (m, n) => max(m, n.fin));
+    return min(1024, (fin + 15) ~/ 16 * 16 + 64);
+  }
+
+  /// Dónde termina lo que suena
+  int get termina => cancion ? (e.proyecto['total'] as int) ~/ 4 : largo;
+  List<int>? get _lugar => cancion ? null : [e.patron, e.canal];
 
   List<Nota> get notas {
+    int n(dynamic v) => (v as num? ?? 0).round();
+    if (cancion) {
+      return [for (final b in e.proyecto['clips']) Nota(n(b['s']), n(b['t']), n(b['l']), patron: n(b['p']), desde: n(b['o']))];
+    }
     // Mientras se arrastra, las notas pueden ocupar la zona apagada
-    final fin = acto == null ? largo : cuantos;
+    final fin = acto == null ? largo : min(1024, largo + 16);
     return [
-      for (final n in notasDe(patron, e.canal))
-        if (n.paso < fin) (paso: n.paso, tono: n.tono, fuerza: n.fuerza, largo: min(n.largo, fin - n.paso), eco: false),
+      for (final n in notas_.notasDe(patron, e.canal))
+        if (n.paso < fin) Nota(n.paso, n.tono, min(n.largo, fin - n.paso), fuerza: n.fuerza),
     ];
   }
 
@@ -91,15 +134,21 @@ class Rollo extends ChangeNotifier {
   ];
 
   /// Mientras suena, la barra acompaña; al parar vuelve a donde estaba
-  int get cabeza => e.sonando && e.pulso.paso >= 0 && acto?.que != Que.regla ? e.pulso.paso : barra;
+  double get cabeza {
+    final s = cancion ? e.pulso.posicion / 4 : e.pulso.paso.toDouble();
+    return e.sonando && s >= 0 && acto?.que != Que.regla ? s : barra.toDouble();
+  }
 
-  double get altoFuerza => medida.height > 280 ? 52 : 0;
+  /// El paso de la música donde está la barra
+  int get desdeBarra => cancion ? barra * 4 : barra;
+
+  double get altoFuerza => medida.height > 280 && !cancion ? 52 : 0;
   Size get area => Size(max(1, medida.width - teclas), max(1, medida.height - regla - altoFuerza));
 
   // ---------- Entrar, salir y la vista ----------
 
   void abrir() {
-    e.enPiano = true;
+    e.forzar(cancion: cancion);
     elegidas = {};
     barra = 0;
     _centrar = true;
@@ -109,7 +158,7 @@ class Rollo extends ChangeNotifier {
     cancelar();
     guiar(null);
     elegidas = {};
-    e.enPiano = false;
+    e.forzar();
   }
 
   /// La pantalla avisa cuánto lugar hay
@@ -123,6 +172,10 @@ class Rollo extends ChangeNotifier {
   }
 
   void centrar() {
+    if (cancion) {
+      x = y = 0;
+      return ajustar();
+    }
     final t = notas.map((n) => n.tono), medio = t.isEmpty ? (e.proyecto['ch'][e.canal]['base'] as num) : (t.reduce(max) + t.reduce(min)) / 2;
     ajustar();
     y = (alto - medio + .5) * fila - area.height / 2;
@@ -131,12 +184,13 @@ class Rollo extends ChangeNotifier {
   }
 
   double get maxX => max(0, cuantos * pasoAncho - area.width);
-  double get maxY => max(0, (alto - bajo + 1) * fila - area.height);
+  double get maxY => max(0, filas * fila - area.height);
 
   void ajustar() {
     final a = area, entero = a.width / cuantos;
-    pasoAncho = pasoAncho.clamp(max(8, entero), max(140, entero));
-    fila = fila.clamp(max(8, a.height / (alto - bajo + 1)), 60);
+    pasoAncho = pasoAncho.clamp(max(cancion ? 3 : 8, entero), max(140, entero));
+    final menor = max(cancion ? 42.0 : 8.0, a.height / filas);
+    fila = fila.clamp(menor, max(menor, max(60, cancion ? a.height / 4 : 0)));
     x = x.clamp(0, maxX);
     y = y.clamp(0, maxY);
   }
@@ -159,6 +213,11 @@ class Rollo extends ChangeNotifier {
 
   void verTodo() {
     final t = notas.map((n) => n.tono), a = area;
+    if (cancion) {
+      pasoAncho = a.width / max(1, termina);
+      fila = 0;
+      return deslizar(0, 0);
+    }
     pasoAncho = a.width / max(16, largo);
     if (t.isNotEmpty) {
       final arriba = t.reduce(max) + 2, abajo = t.reduce(min) - 2;
@@ -172,7 +231,7 @@ class Rollo extends ChangeNotifier {
   // Dos dedos: separarlos a lo ancho cambia el ancho; a lo alto, el alto
   ({double dx, double dy, double mx, double my, double ancho, double fila, double x, double y})? _pellizco;
 
-  static ({double dx, double dy, double mx, double my}) _entre(Offset a, Offset b) =>
+  ({double dx, double dy, double mx, double my}) _entre(Offset a, Offset b) =>
       (dx: (a.dx - b.dx).abs(), dy: (a.dy - b.dy).abs(), mx: (a.dx + b.dx) / 2 - teclas, my: (a.dy + b.dy) / 2 - regla);
 
   void empezarPellizco(Offset a, Offset b) {
@@ -200,7 +259,7 @@ class Rollo extends ChangeNotifier {
 
   Lugar _en(Offset p) {
     final px = p.dx - teclas + x, py = p.dy - regla + y;
-    return (paso: (px / pasoAncho).floor().clamp(0, cuantos - 1), tono: (alto - (py / fila).floor()).clamp(bajo, alto), x: px, y: py);
+    return (paso: (px / pasoAncho).floor().clamp(0, cuantos - 1), tono: _tono((py / fila).floor()), x: px, y: py);
   }
 
   /// La nota bajo el dedo. La zona que responde es más grande que la nota: un poco arriba, abajo y a los lados
@@ -210,7 +269,7 @@ class Rollo extends ChangeNotifier {
     ({Nota nota, bool costado})? mejor;
     var menos = double.infinity;
     for (final n in notas) {
-      final x0 = n.paso * pasoAncho, x1 = (n.paso + n.largo) * pasoAncho, y0 = (alto - n.tono) * fila;
+      final x0 = n.paso * pasoAncho, x1 = n.fin * pasoAncho, y0 = renglon(n.tono) * fila;
       final l = x0 - q.x, r = q.x - x1, dy = max(0, max(y0 - q.y, q.y - y0 - fila));
       if (l > izquierda || r > derecha || dy > margen) continue;
       final dx = max(0, max(l, r));
@@ -227,7 +286,7 @@ class Rollo extends ChangeNotifier {
 
   /// Al editar se escucha la nota, salvo que la música esté sonando
   void _oir(int tono, [double fuerza = 1]) {
-    if (!e.sonando) e.sonar(tono, fuerza: fuerza);
+    if (!cancion && !e.sonando) e.sonar(tono, fuerza: fuerza);
   }
 
   /// Una orden del arrastre. Si algo más lo dio por terminado, se suelta
@@ -247,6 +306,12 @@ class Rollo extends ChangeNotifier {
       return arrastrar(p);
     }
     final enFuerza = altoFuerza > 0 && p.dy >= regla + area.height;
+    if (p.dx < teclas && cancion) {
+      a.que = Que.track;
+      // Arriba está el nombre; debajo, M y S
+      if (q.y - renglon(q.tono) * fila >= 13) a.boton = p.dx < 28 ? 'silencio_track' : 'solo_track';
+      return;
+    }
     if (p.dx < teclas && !enFuerza) {
       a.que = Que.tecla;
       a.tecla = q.tono;
@@ -262,7 +327,8 @@ class Rollo extends ChangeNotifier {
     }
     final c = _cerca(q);
     if (c != null) {
-      final n = c.nota, k = clave(n), ancho = n.largo * pasoAncho, falta = (n.paso + n.largo) * pasoAncho - q.x;
+      final n = c.nota, k = clave(n), ancho = n.largo * pasoAncho, falta = n.fin * pasoAncho - q.x;
+      if (cancion) e.elegirPatron(n.patron, amano: false);
       a.nota = n;
       a.costado = c.costado;
       if (herramienta == Herramienta.mano && !elegidas.contains(k)) elegidas = {k};
@@ -306,13 +372,13 @@ class Rollo extends ChangeNotifier {
       'paso': a.nota?.paso ?? a.q.paso,
       'fila': tono,
       'largo': a.largo ?? a.largo0,
-      'patron': 0,
+      'patron': cancion ? e.patron : 0,
       'estirando': a.largo != null,
       'fijar': fijar,
     });
     if (r == null) return false;
     final f = r['ficha'];
-    a.nota = (paso: f['paso'], tono: f['fila'], fuerza: 1, largo: f['largo'], eco: false);
+    a.nota = Nota(f['paso'], f['fila'], f['largo'], patron: f['patron']);
     guiar(clave(a.nota!));
     return true;
   }
@@ -333,7 +399,7 @@ class Rollo extends ChangeNotifier {
         if (s != barra || !a.fijo) {
           a.fijo = true;
           barra = s;
-          e.saltar(s);
+          e.saltar(desdeBarra);
         }
       case Que.tecla:
         if (q.tono == a.tecla) return;
@@ -346,9 +412,9 @@ class Rollo extends ChangeNotifier {
         elegidas = {
           for (final n in notas)
             if (n.paso * pasoAncho < r.right &&
-                (n.paso + n.largo) * pasoAncho > r.left &&
-                (alto - n.tono) * fila < r.bottom &&
-                (alto - n.tono + 1) * fila > r.top)
+                n.fin * pasoAncho > r.left &&
+                renglon(n.tono) * fila < r.bottom &&
+                (renglon(n.tono) + 1) * fila > r.top)
               clave(n),
         };
       case Que.estirar when a.movido:
@@ -360,13 +426,13 @@ class Rollo extends ChangeNotifier {
           _ultimo = (n.largo + d).clamp(1, cuantos - n.paso);
         }
       case Que.nueva when a.movido:
-        final n = a.nota!, tono = (a.q.tono - _recorrido(q.y - a.q.y, fila)).clamp(bajo, alto);
+        final n = a.nota!, tono = _tono(renglon(a.q.tono) + _recorrido(q.y - a.q.y, fila));
         if (a.largo != null || _recorrido(q.x - a.q.x, pasoAncho) != 0) a.largo = max(1, q.paso - n.paso + 1);
         if (tono == n.tono && a.largo == n.largo || !_formar(tono)) break;
         if (a.largo != null) _ultimo = a.nota!.largo;
         if (tono != n.tono) _oir(tono);
       case Que.mover when a.movido:
-        final pasos = _recorrido(q.x - a.q.x, pasoAncho, libre: a.fijo), tonos = -_recorrido(q.y - a.q.y, fila);
+        final pasos = _recorrido(q.x - a.q.x, pasoAncho, libre: a.fijo), tonos = _recorrido(q.y - a.q.y, fila) * (cancion ? 1 : -1);
         if (pasos != 0) a.fijo = true;
         if (pasos == a.pasos && tonos == a.tonos) return;
         final r = _gesto('gesto_mover', {'claves': _pares(a.claves), 'pasos': pasos, 'filas': tonos});
@@ -379,7 +445,11 @@ class Rollo extends ChangeNotifier {
           ..subio = subio;
         final k = _claves(r['claves']);
         if (elegidas.isNotEmpty || herramienta == Herramienta.varias) elegidas = k;
-        if (a.creada) guiar(k.first);
+        if (a.creada) {
+          guiar(k.first);
+        } else if (cancion) {
+          guiar((a.nota!.paso + (r['movido'][0] as int)) * 128 + a.nota!.tono + subio);
+        }
       default:
         return;
     }
@@ -420,6 +490,7 @@ class Rollo extends ChangeNotifier {
     }
     if (!a.movido && a.que == Que.recuadro) elegidas = {};
     acto = null;
+    if (a.boton != null && !a.movido) e.editar(a.boton!, {'track': a.q.tono});
     if (a.gesto) {
       _crecio(e.editar('terminar_gesto', {'borrar': _pares(borrar), 'estirada': a.que == Que.estirar && a.movido || a.largo != null}));
     }
@@ -507,14 +578,15 @@ class Rollo extends ChangeNotifier {
 
   /// En dos, en la barra de tiempo: las elegidas o todas las que la barra atraviesa
   void dividir() {
-    final r = _alLugar('dividir', {'en': cabeza});
-    if (r['error'] != null) return e.decir('No hay notas bajo la barra');
+    final r = _alLugar('dividir', {'en': cabeza.round()});
+    if (r['error'] != null) return e.decir(cancion ? 'No hay patrones bajo la barra' : 'No hay notas bajo la barra');
     if (elegidas.isNotEmpty) elegidas = _claves(r['claves']);
     notifyListeners();
   }
 
-  /// Mueve las elegidas o, si no hay, todas
-  void mover(int pasos, int tonos) {
+  /// Mueve las elegidas o, si no hay, todas. [sube]: filas hacia arriba
+  void mover(int pasos, int sube) {
+    final tonos = cancion ? -sube : sube;
     final g = tomadas.isEmpty ? notas : tomadas;
     if (g.isEmpty) return;
     final r = _alLugar('mover', {'pasos': pasos, 'filas': tonos});
@@ -536,8 +608,26 @@ class Rollo extends ChangeNotifier {
     notifyListeners();
   }
 
+  void agregarTrack() {
+    cancelar();
+    elegidas = {};
+    e.editar('agregar_track');
+    y = double.maxFinite;
+    ajustar();
+    notifyListeners();
+  }
+
+  void quitarTrack() {
+    cancelar();
+    if (e.editar('quitar_track')['error'] != null) return e.decir('El último track tiene patrones');
+    elegidas = {};
+    ajustar();
+    notifyListeners();
+  }
+
   void viajar(VoidCallback f) {
     cancelar();
+    if (cancion) elegidas = {};
     f();
     barra = min(barra, cuantos - 1);
     ajustar();

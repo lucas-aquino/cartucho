@@ -7,7 +7,9 @@ import 'package:cartucho/almacen.dart';
 import 'package:cartucho/estudio.dart';
 import 'package:cartucho/main.dart';
 import 'package:cartucho/motor.dart';
+import 'package:cartucho/pantallas/cancion.dart';
 import 'package:cartucho/pantallas/piano.dart';
+import 'package:cartucho/piezas.dart';
 import 'package:cartucho/rollo.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -282,8 +284,7 @@ void main() {
     final zona = find.bySemanticsLabel(RegExp('Notas de Bajo'));
     final esquina = t.getTopLeft(zona);
     final Rollo r = t.widget<Piano>(find.byType(Piano)).r;
-    Offset en(double paso, int tono) =>
-        esquina + Offset(Rollo.teclas + paso * r.pasoAncho - r.x, Rollo.regla + (Rollo.alto - tono + .5) * r.fila - r.y);
+    Offset en(double paso, int tono) => esquina + Offset(r.teclas + paso * r.pasoAncho - r.x, Rollo.regla + (r.alto - tono + .5) * r.fila - r.y);
     List<(int, int, int)> notas() => [for (final n in r.notas) (n.paso, n.tono, n.largo)];
     Future<void> toca(double paso, int tono) async {
       await t.tapAt(en(paso, tono));
@@ -301,7 +302,7 @@ void main() {
       await t.pump();
     }
 
-    final m = Rollo.alto - ((r.y + r.area.height / 2) / r.fila).floor();
+    final m = r.alto - ((r.y + r.area.height / 2) / r.fila).floor();
 
     // Lápiz: un toque pone, otro saca; se arrastra y se alarga
     await toca(.4, m);
@@ -379,7 +380,7 @@ void main() {
     await t.pump();
     r.deslizar(r.maxX, r.y);
     await t.pump();
-    await toca(17.5, Rollo.alto - ((r.y + r.area.height / 2) / r.fila).floor());
+    await toca(17.5, r.alto - ((r.y + r.area.height / 2) / r.fila).floor());
     expect(e.patrones[0]['len'], 24);
 
     await t.tap(find.byTooltip('Escuchar solo este instrumento'));
@@ -394,6 +395,107 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
     expect(find.byType(Piano), findsOneWidget);
     expect(t.takeException(), null);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('la canción con el dedo', (t) async {
+    final e = await abrirApp(t);
+    e.nuevo();
+    e.agregarPatron();
+    e.editar('nombrar_patron', {'patron': 1, 'nombre': 'Estribillo'});
+    // El segundo patrón dura 6 beats
+    e.editar('paso', {'patron': 1, 'canal': 0, 'paso': 20, 'poner': true});
+    expect(e.patrones[1]['len'], 24);
+    await t.tap(find.byTooltip('Canción'));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(t.takeException(), null);
+    final r = t.widget<Cancion>(find.byType(Cancion)).r;
+    final zona = find.bySemanticsLabel(RegExp('Patrones de la canción'));
+    final esquina = t.getTopLeft(zona);
+    Offset en(double beat, int track) => esquina + Offset(r.teclas + beat * r.pasoAncho - r.x, Rollo.regla + (track + .6) * r.fila - r.y);
+    // beat, track, beats, patrón
+    List<(int, int, int, int)> bloques() =>
+        [for (final n in r.notas) (n.paso, n.tono, n.largo, n.patron)]..sort((a, b) => a.$1 * 100 + a.$2 - b.$1 * 100 - b.$2);
+    Future<void> arrastra(Offset a, Offset b) async {
+      final g = await t.startGesture(a);
+      await t.pump(const Duration(milliseconds: 100));
+      for (var i = 1; i <= 8; i++) {
+        await g.moveTo(Offset.lerp(a, b, i / 8)!);
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await g.up();
+      await t.pump();
+    }
+
+    Future<void> boton(String nombre) async {
+      await t.tap(find.byTooltip(nombre));
+      await t.pump();
+    }
+
+    // Se vacía lo que trae y se pone el patrón elegido, justo en el beat tocado
+    await boton('Seleccionar todas');
+    await boton('Borrar patrones');
+    expect(bloques(), isEmpty);
+    await boton('Poner patrones');
+    await t.tap(find.text('Estribillo'));
+    await t.pump();
+    await t.tapAt(en(3.5, 2));
+    await t.pump();
+    expect(bloques(), [(3, 2, 6, 1)]);
+
+    // Se mueve de a un beat y de a un track, y se alarga
+    await arrastra(en(4.5, 2), en(5.5, 3));
+    expect(bloques(), [(4, 3, 6, 1)]);
+    await arrastra(en(9.8, 3), en(12.8, 3));
+    expect(bloques(), [(4, 3, 9, 1)]);
+
+    // Dividir en la barra: la segunda mitad sigue por donde iba el patrón
+    await arrastra(esquina + const Offset(200, 10), Offset(en(6, 0).dx, esquina.dy + 10));
+    expect(r.barra, 6);
+    await boton('Dividir patrones en la barra de tiempo');
+    expect(bloques(), [(4, 3, 2, 1), (6, 3, 7, 1)]);
+    expect(r.notas.firstWhere((n) => n.paso == 6).desde, 2);
+    await boton('Deshacer');
+    expect(bloques(), [(4, 3, 9, 1)]);
+
+    // Copiar y pegar, y las flechas: subir es un track más arriba
+    await boton('Seleccionar todas');
+    await boton('Copiar patrones');
+    await boton('Pegar en la barra de tiempo');
+    expect(bloques().length, 2);
+    final (antes, _, _, _) = bloques().last;
+    await boton('Subir un track');
+    await boton('Mover a la derecha');
+    expect(bloques().last, (antes + 1, 2, 9, 1));
+
+    // M y S debajo del nombre
+    final fila2 = esquina + Offset(0, Rollo.regla + r.fila + 30 - r.y);
+    await t.tapAt(fila2 + const Offset(12, 0));
+    await t.pump(const Duration(milliseconds: 100));
+    expect((e.proyecto['tm'][1], e.proyecto['suenaT'][1]), (true, false));
+    await t.tapAt(fila2 + const Offset(42, 0));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(e.proyecto['ts'][1], true);
+
+    // De 8 a 16 tracks
+    expect(t.widget<Boton>(find.ancestor(of: find.byTooltip('Quitar el último track'), matching: find.byType(Boton))).alTocar, null);
+    for (var i = 8; i < 16; i++) {
+      await boton('Agregar un track');
+    }
+    expect(e.proyecto['tracks'], 16);
+    expect(t.widget<Boton>(find.ancestor(of: find.byTooltip('Agregar un track'), matching: find.byType(Boton))).alTocar, null);
+    await boton('Quitar el último track');
+    expect(e.proyecto['tracks'], 15);
+    await boton('Ver todo');
+    expect(t.takeException(), null);
+
+    // En Canción suena la canción y en el piano roll el patrón, sin cambiar el modo del rack
+    expect((e.cancion, e.suenaCancion), (e.cancion, true));
+    await boton('Piano roll');
+    expect(e.suenaCancion, false);
+    await boton('Channel rack');
+    expect(e.suenaCancion, e.cancion);
     await t.pump(const Duration(seconds: 5));
     await t.pumpWidget(const SizedBox());
   });

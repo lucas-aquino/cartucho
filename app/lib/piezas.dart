@@ -1,6 +1,7 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'estudio.dart';
 import 'iconos.dart';
 import 'tema.dart';
 
@@ -200,5 +201,39 @@ class Pagina extends StatelessWidget {
       constraints: BoxConstraints(maxWidth: ancho),
       child: ListView(padding: EdgeInsets.fromLTRB(10, 10, 10, MediaQuery.paddingOf(context).bottom + 96), children: children),
     ),
+  );
+}
+
+/// El beat que suena, cuántos hay y el tiempo.
+class Cuenta extends StatelessWidget {
+  const Cuenta(this.e, {super.key, this.quieta});
+  final Estudio e;
+
+  /// Dónde está la barra de tiempo cuando no suena
+  final int Function()? quieta;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: e.pulso,
+    builder: (_, _) {
+      final p = e.pulso.posicion, seg = (p < 0 ? quieta?.call() ?? 0 : p) * 15 ~/ (e.proyecto['bpm'] as num);
+      final numeros = TextStyle(
+        color: e.metronomo ? Tono.dorado : Tono.crema,
+        fontWeight: FontWeight.w600,
+        fontSize: 16,
+        height: 1.2,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(child: Text('${p < 0 ? 0 : p ~/ 4 + 1}/${(e.total + 3) ~/ 4}', style: numeros)),
+          Text(
+            '${seg ~/ 60}:${(seg % 60).toString().padLeft(2, '0')}',
+            style: numeros.copyWith(color: Tono.suave, fontSize: 12, fontWeight: FontWeight.w400),
+          ),
+        ],
+      );
+    },
   );
 }

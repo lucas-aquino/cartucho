@@ -114,7 +114,7 @@ class _Transporte extends StatelessWidget {
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Boton(etiqueta: 'Metrónomo', marcado: e.metronomo, ancho: 84, alTocar: e.alternarMetronomo, child: _Cuenta(e)),
+              child: Boton(etiqueta: 'Metrónomo', marcado: e.metronomo, ancho: 84, alTocar: e.alternarMetronomo, child: Cuenta(e)),
             ),
           ),
           const SizedBox(width: 6),
@@ -124,37 +124,6 @@ class _Transporte extends StatelessWidget {
         ],
       ),
     ),
-  );
-}
-
-/// El beat que suena, cuántos hay y el tiempo.
-class _Cuenta extends StatelessWidget {
-  const _Cuenta(this.e);
-  final Estudio e;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: e.pulso,
-    builder: (_, _) {
-      final p = e.pulso.posicion, seg = max(0, p) * 15 ~/ (e.proyecto['bpm'] as num);
-      final numeros = TextStyle(
-        color: e.metronomo ? Tono.dorado : Tono.crema,
-        fontWeight: FontWeight.w600,
-        fontSize: 16,
-        height: 1.2,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      );
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FittedBox(child: Text('${p < 0 ? 0 : p ~/ 4 + 1}/${(e.total + 3) ~/ 4}', style: numeros)),
-          Text(
-            '${seg ~/ 60}:${(seg % 60).toString().padLeft(2, '0')}',
-            style: numeros.copyWith(color: Tono.suave, fontSize: 12, fontWeight: FontWeight.w400),
-          ),
-        ],
-      );
-    },
   );
 }
 

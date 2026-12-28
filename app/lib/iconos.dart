@@ -11,6 +11,9 @@ enum Icono {
     '<path d="M12 6.2h.01M16 6.2h.01M20 6.2h.01M12 17.8h.01M16 17.8h.01M20 17.8h.01M12 12h.01M16 12h.01M20 12h.01M5.5 12h.01" stroke-width="3"/>',
   ),
   piano('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M9 13v7M15 13v7M7.5 4v9h3V4M13.5 4v9h3V4"/>'),
+  cancion(
+    '<rect x="3" y="4" width="9" height="4" rx="1"/><rect x="9" y="10" width="12" height="4" rx="1"/><rect x="5" y="16" width="8" height="4" rx="1"/>',
+  ),
   exportar('<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>'),
   ajustes('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'),
   nuevo('<path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9zM13 3v6h6M12 12v6M9 15h6"/>'),
@@ -47,6 +50,8 @@ enum Icono {
   derecha('<path d="M5 12h14M13 6l6 6-6 6"/>'),
   subir('<path d="M12 19V5M6 11l6-6 6 6"/>'),
   bajar('<path d="M12 5v14M6 13l6 6 6-6"/>'),
+  masTrack('<path d="M4 6h16M4 12h16M4 18h6M17 15v6M14 18h6"/>'),
+  menosTrack('<path d="M4 6h16M4 12h16M4 18h6M14.5 15.5l5 5M19.5 15.5l-5 5"/>'),
   verTodo('<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>'),
   auriculares('<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/>'),
   tocar('<path fill="#fff" d="M7 5l12 7-12 7z"/>'),

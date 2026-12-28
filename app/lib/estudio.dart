@@ -30,7 +30,7 @@ class Estudio extends ChangeNotifier {
 
   /// El rack se deslizó a mano, o se eligió otro patrón: deja de seguir a la música hasta parar
   bool deslizado = false, quieto = false;
-  bool metronomo = false, puedePegarPatron = false, puedePegarNotas = false;
+  bool metronomo = false, puedePegarPatron = false, puedePegarNotas = false, puedePegarBloques = false;
   bool sonando = false, cancion = false, puedeDeshacer = false, puedeRehacer = false;
 
   /// Para mostrar abajo de la pantalla
@@ -42,17 +42,18 @@ class Estudio extends ChangeNotifier {
   String get nombre => proyecto['name'];
   int get _que => suenaCancion ? -1 : patron;
 
-  /// En el piano roll siempre suena el patrón que se edita
-  bool get suenaCancion => cancion && !_enPiano;
-  bool _enPiano = false, _soloUno = false;
+  /// En el piano roll siempre suena el patrón que se edita, y en Canción, la canción
+  bool get suenaCancion => _forzado ?? cancion;
+  bool? _forzado;
+  bool _soloUno = false;
   int _vuelta = 0;
 
-  /// Al entrar al piano roll y al salir, lo que suena sigue por donde iba
-  set enPiano(bool si) {
-    if (si == _enPiano) return;
+  /// Al entrar a una pantalla que decide qué suena, y al salir, la música sigue por donde iba
+  void forzar({bool? cancion}) {
+    if (cancion == _forzado) return;
     final antes = suenaCancion, donde = max(0, pulso.posicion);
-    _enPiano = si;
-    if (!si) _soloUno = false;
+    _forzado = cancion;
+    if (cancion != false) _soloUno = false;
     m.solo(soloUno ? canal : -1);
     if (sonando && antes != suenaCancion) {
       if (antes) _vuelta = donde;
@@ -94,6 +95,7 @@ class Estudio extends ChangeNotifier {
     puedeRehacer = r['rehacer'];
     puedePegarPatron = r['puede_pegar_patron'];
     puedePegarNotas = r['puede_pegar'][0];
+    puedePegarBloques = r['puede_pegar'][1];
     canal = canal.clamp(0, (proyecto['ch'] as List).length - 1);
     patron = patron.clamp(0, patrones.length - 1);
     cancion = proyecto['mode'] == 'song';
@@ -183,6 +185,7 @@ class Estudio extends ChangeNotifier {
   void tocar([int desde = 0]) {
     if (sonando) return parar();
     deslizado = quieto = false;
+    _vuelta = 0;
     sonando = m.tocar(_que, desde);
     if (!sonando) decir('No se pudo abrir la salida de audio. ${m.error}');
     notifyListeners();
