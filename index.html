@@ -2,6 +2,7 @@
 <html lang="es" data-skin="negro"><head><meta charset="utf-8">
 <title>Cartucho</title>
 <meta name="claude:search" content="Cartucho es un secuenciador por pasos tipo channel rack de FL Studio con sonidos chiptune de 8 bits. Se encienden pasos por canal, se escriben melodías en un piano roll, se suman hasta 3 osciladores por canal, cada uno con su propio gráfico ADSR, se mezclan los canales en un mixer con faders, se ordenan los patrones en tracks para armar la canción y se exporta a MP3 o WAV. Una barra flotante cambia entre inicio con los proyectos guardados, rack, piano roll, canción, exportar y configuración. Diseño moderno en negro con rojo y dorado, o un tema granate retro que se elige arriba, con los controles de tocar en una barra que se queda fija al bajar y un visualizador que cambia al tocarlo. También: caja de ritmos, drum machine, tracker NES.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath fill=%22%237d1a2d%22 d=%22M12 38h24v7H12z%22/%3E%3Cpath fill=%22%23f0b429%22 d=%22M15 39h3v6h-3zM20 39h3v6h-3zM25 39h3v6h-3zM30 39h3v6h-3z%22/%3E%3Cpath fill=%22%23c42f49%22 d=%22M8 3h32a3 3 0 0 1 3 3v28a3 3 0 0 1-3 3h-2v3H10v-3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z%22/%3E%3Cpath fill=%22%23e8566d%22 d=%22M8 3h32a3 3 0 0 1 3 3v1H5V6a3 3 0 0 1 3-3z%22/%3E%3Cpath fill=%22%237d1a2d%22 d=%22M14 6.5h20V8H14zM14 9.5h20V11H14z%22/%3E%3Cpath fill=%22%23f7ebe0%22 d=%22M11 14h26a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 37 32H11a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 11 14z%22/%3E%3Cpath fill=%22none%22 stroke=%22%231b0a0d%22 stroke-width=%222.6%22 d=%22M13 27v-8h5.5v8H24v-8h5.5v8H35v-8%22/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;650&family=Geist:wght@400;500;600&family=Pixelify+Sans:wght@500;700&display=swap">
 <style>
@@ -9,10 +10,10 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Archivo,system-ui,sans-serif;overflow-x:clip}
 main{max-width:1240px;margin:auto;padding:20px max(16px,2.5vw) 40px}
-header{max-width:1240px;margin:auto;padding:18px max(16px,2.5vw) 16px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;color:#fff}
+header{max-width:1240px;margin:auto;padding:18px max(16px,2.5vw) 16px;display:flex;flex-wrap:wrap;gap:12px 14px;align-items:center;color:#fff}
 h1,h2,.px{font-family:"Pixelify Sans",ui-monospace,monospace}
 h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0;font-weight:700}
-#scope{flex:1 1 220px;height:64px;width:100%;background:#1d090d;border:4px solid var(--deep);border-radius:6px}
+#logo{width:52px;height:52px;flex:none}
 h2{font-size:24px;line-height:1.1;margin:0;font-weight:700}
 section{background:var(--shell);border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:0 5px 0 var(--deep)}
 .bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
@@ -120,7 +121,7 @@ main,header{padding-inline:8px}section{padding:12px 8px}
 :root{--dk:calc(82px + env(safe-area-inset-bottom))}
 main{padding-bottom:calc(var(--dk) + 16px)}
 .view{display:none}[data-tab=inicio] #vInicio,[data-tab=rack] #vRack,[data-tab=exportar] #vExportar,[data-tab=ajustes] #vAjustes{display:block}
-body:is([data-tab=piano],[data-tab=cancion]) #msg,body:not([data-tab=inicio]) #scope,body:not([data-tab=rack]) .tempo{display:none}
+body:is([data-tab=piano],[data-tab=cancion]) #msg,body:not([data-tab=inicio]) #logo,[data-tab=inicio] nav,body:not([data-tab=rack]) .tempo{display:none}
 [data-tab=rack] header{flex-wrap:nowrap;padding-block:10px;justify-content:space-between}[data-tab=rack] h1{font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #dock{position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(460px,calc(100vw - 20px));height:64px;padding:7px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-radius:32px;background:#1b1517f5;box-shadow:0 6px 24px #000a,0 0 0 1px #ffffff12}
 #dock button{min-height:0;padding:0;border:0;border-radius:25px;background:none;color:#f7ebe0;display:grid;place-items:center}#dock button[aria-current]{background:#ffffff1f;color:var(--gold)}
@@ -146,7 +147,7 @@ body:is([data-tab=piano],[data-tab=cancion]) #msg,body:not([data-tab=inicio]) #s
 [data-skin=negro] #play{border:0;width:44px;min-height:44px;flex:none}
 [data-skin=negro] #play svg{width:22px;height:22px}
 [data-skin=negro] nav #mode{border:0}
-[data-skin=negro] :is(#scope,nav #viz,#adsr){background:#000;border:1px solid var(--deep);border-radius:10px}
+[data-skin=negro] :is(nav #viz,#adsr){background:#000;border:1px solid var(--deep);border-radius:10px}
 [data-skin=negro] .row .nm[aria-pressed=true]{color:#000}
 [data-skin=negro] :is(.row .nm.solo,.ms .so[aria-pressed=true]){border-color:var(--gold)!important}
 [data-skin=negro] button.st{border-radius:7px;box-shadow:none}
@@ -160,7 +161,7 @@ body:is([data-tab=piano],[data-tab=cancion]) #msg,body:not([data-tab=inicio]) #s
 [data-skin=negro] #osc{border-radius:0 12px 12px 12px}
 [data-skin=negro] #msg{color:#000;border-radius:10px}
 </style></head><body>
-<header><h1 id="ttl">Cartucho</h1><label class="tempo"><span class="bl">BPM</span><input id="bpm" type="number" min="40" max="260"></label><canvas id="scope" aria-hidden="true"></canvas></header>
+<header><svg id="logo" aria-hidden="true" viewBox="0 0 48 48"><path fill="#7d1a2d" d="M12 38h24v7H12z"/><path fill="#f0b429" d="M15 39h3v6h-3zM20 39h3v6h-3zM25 39h3v6h-3zM30 39h3v6h-3z"/><path fill="#c42f49" d="M8 3h32a3 3 0 0 1 3 3v28a3 3 0 0 1-3 3h-2v3H10v-3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/><path fill="#e8566d" d="M8 3h32a3 3 0 0 1 3 3v1H5V6a3 3 0 0 1 3-3z"/><path fill="#7d1a2d" d="M14 6.5h20V8H14zM14 9.5h20V11H14z"/><path fill="#f7ebe0" d="M11 14h26a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 37 32H11a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 11 14z"/><path fill="none" stroke="#1b0a0d" stroke-width="2.6" d="M13 27v-8h5.5v8H24v-8h5.5v8H35v-8"/></svg><h1 id="ttl">Cartucho</h1><label class="tempo"><span class="bl">BPM</span><input id="bpm" type="number" min="40" max="260"></label></header>
 <nav aria-label="Transporte">
 <button id="play" aria-label="Tocar" title="Tocar (espacio)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1h3v2h3v2h3v2h2v2h-2v2H9v2H6v2H3z"/></svg></button>
 <button id="mode">C</button>
@@ -639,7 +640,7 @@ const TABS={inicio:'Cartucho',rack:'',piano:'',cancion:'',exportar:'Exportar',aj
 let tab='';
 const title=()=>{$('ttl').textContent=TABS[tab]||S.name;for(const[k,v]of[['pName',S.name],['pBpm',S.bpm]])if(document.activeElement!==$(k))$(k).value=v};
 const go=t=>{if(!Object.hasOwn(TABS,t)||t==tab)return;pos[tab]=scrollY;hide();tab=t;document.body.dataset.tab=t;document.querySelectorAll('#dock button').forEach(b=>b.dataset.t==t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));title();
- if(t=='piano'||t=='cancion')open(t=='cancion');else{scrollTo(0,pos[t]||0);if(t=='inicio')home();if(t=='exportar')expo();want=$('rack').scrollLeft;bar();adsr()}
+ if(t=='piano'||t=='cancion')open(t=='cancion');else{scrollTo(0,pos[t]||0);if(t=='inicio'){if(playing)toggle();home()}if(t=='exportar')expo();want=$('rack').scrollLeft;bar();adsr()}
  try{if(top==self&&location.hash!='#'+t)location.hash=t}catch(e){}};
 addEventListener('hashchange',()=>go(location.hash.slice(1)||'inicio'));
 $('dock').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
@@ -693,7 +694,7 @@ for(const k of ['swing','master']){$(k).oninput=e=>{S[k]=+e.target.value;$('mdb'
 const KEYS='zsxdcvgbhnjm',KEY2='q2w3er5t6y7u';
 addEventListener('keydown',e=>{if(e.target.matches('input:not([type=range]):not([type=checkbox]),textarea,select'))return;const k=e.key.toLowerCase();
  if((e.ctrlKey||e.metaKey)&&(k=='z'||k=='y')){e.preventDefault();return jump(k=='y'||e.shiftKey?1:-1)}if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
- if(k==' '&&!e.target.matches('button,summary,[type=checkbox]')||k==' '&&e.target.matches('.st,#pats .ic,#viz,#mode,#met')){e.preventDefault();return toggle()}
+ if(k==' '&&!e.target.matches('button,summary,[type=checkbox]')||k==' '&&e.target.matches('.st,#pats .ic,#viz,#mode,#met')){e.preventDefault();return tab=='inicio'||toggle()}
  const a=KEYS.indexOf(k),b=KEY2.indexOf(k);if(a>=0)hit(sel,lo+a);else if(b>=0)hit(sel,lo+12+b)});
 addEventListener('keyup',e=>{if(e.key==' '&&e.target.matches&&e.target.matches('.st,#pats .ic,#viz,#mode,#met'))e.preventDefault()});
 
@@ -731,8 +732,8 @@ $('wav').onclick=async()=>{if(busyX||!dl)return;busyX=true;const w=$('wav');w.di
 (self.claude?.use?claude.use('downloads'):Promise.resolve(direct)).catch(()=>null).then(d=>{dl=d;$('wav').disabled=!d;if(!d)$('wav').textContent='Aquí no se pueden descargar archivos'});
 
 /* ---------- Pantalla ---------- */
-const SC=$('scope'),buf=new Uint8Array(1024),calm=matchMedia('(prefers-reduced-motion:reduce)');
-const wave=()=>{const[x,w,h]=size(SC);x.clearRect(0,0,w,h);x.fillStyle=K('#f0b429');const live=ac&&!calm.matches;if(live)rig.an.getByteTimeDomainData(buf);for(let i=0;i<w;i+=4){const v=live?(buf[Math.floor(i/w*1023)]-128)/128:0;x.fillRect(i,Math.round((h/2-v*h*.7)/4)*4-2,4,4)}};
+const buf=new Uint8Array(1024),calm=matchMedia('(prefers-reduced-motion:reduce)');
+
 const SP=$('spec'),fb=new Uint8Array(512),VZ=['Línea de frecuencias','Onda','Barras','Espejo','Cascada','Canales'];let vz=0,ln=[],fall=[],odd=0;
 try{vz=clamp(parseInt(localStorage.getItem('rack8viz'))||0,0,VZ.length-1)}catch(e){}
 const vzName=()=>{$('uViz').value=vz;$('viz').ariaLabel=`Visualización: ${VZ[vz]}. Pulsa para cambiar.`;$('viz').title=VZ[vz]+' (clic para cambiar)'};vzName();
@@ -759,7 +760,7 @@ const frame=()=>{if(playing){let m=null;while(q.length&&q[0].t<=ac.currentTime)m
  if(!RO&&!SO&&!pen&&!held1&&$('follow').checked&&!still&&m.p==cur&&m.s>=0){const E=$('rack'),b=E.querySelector('.steps')?.children[m.s],b0=b?.parentNode.firstChild;if(b){const x=b.offsetLeft-b0.offsetLeft,see=E.clientWidth-b0.offsetLeft;if(x<E.scrollLeft-2||x+b.offsetWidth>E.scrollLeft+see+2)slide(x)}}
  // La vista acompaña a la barra si estaba a la vista
  if(SO&&!F.size&&was&&was.on){const w=area().w,x=a=>a/4*Z.cw-Z.x;if(x(was.a)>=0&&x(was.a)<=w&&(x(m.a)>w-4||x(m.a)<0))Z.x=m.a/4*Z.cw}
- light();roll();count()}}wave();spec();meters();requestAnimationFrame(frame)};
+ light();roll();count()}}spec();meters();requestAnimationFrame(frame)};
 const start=d=>{let o=d&&d.S,id=LS.get('rack8cur')||null;if(!o)try{o=JSON.parse(LS.get('rack8'))}catch(e){}
  // Quien ya usaba Cartucho tenía un solo proyecto: pasa a ser el primero de la lista
  if(o&&LS.get('rack8list')===null)id=newId();
