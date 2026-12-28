@@ -3,7 +3,7 @@
 ## En desarrollo
 
 - Los patrones ya no tienen tope de 32 pasos: el largo se ajusta solo a las notas, desde 8 pasos y de 8 en 8.
-- El rack muestra 16 pasos y se desliza con su propia barra; al final hay 4 pasos apagados para seguir agregando.
+- El rack muestra 16 pasos y se desliza con su propia barra; al final hay 4 beats (16 pasos) apagados para seguir agregando.
 - La canción se arma en su propia pantalla, con los patrones como bloques en 8 tracks, ampliables hasta 16.
 - Varios patrones pueden sonar a la vez, repetirse y dividirse.
 - M y S en cada track, para silenciarlo o escucharlo solo.
