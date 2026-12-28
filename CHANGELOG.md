@@ -1,5 +1,9 @@
 # Cambios
 
+## En desarrollo
+
+- Prueba de una app para Android y Windows, en Flutter, con el mismo motor.
+
 ## v0.1.0 (28 de diciembre de 2026)
 
 - Motor nuevo, hecho en Rust. Se encarga del sonido, las reglas de edición, el deshacer y la exportación a WAV, y reemplaza al anterior.

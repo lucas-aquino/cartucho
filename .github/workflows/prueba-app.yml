@@ -1,0 +1,104 @@
+name: Prueba de la app
+
+on:
+  push:
+    branches: ['feature/*flutter*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.50.4, cache: true }
+      - name: Motor
+        working-directory: motor
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+          cargo install cargo-ndk --locked
+          cargo ndk -P 26 -t arm64-v8a -t armeabi-v7a -o ../app/android/app/src/main/jniLibs build --release --locked -p cartucho-nativo
+      - name: App
+        working-directory: app
+        run: flutter build apk --release --target-platform android-arm64,android-arm
+      - name: El motor quedó adentro
+        run: |
+          unzip -l app/build/app/outputs/flutter-apk/app-release.apk | tee lista.txt | grep '\.so'
+          grep -q lib/arm64-v8a/libcartucho.so lista.txt
+          grep -q lib/armeabi-v7a/libcartucho.so lista.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cartucho-android
+          path: |
+            app/build/app/outputs/flutter-apk/app-release.apk
+            motor/LICENCIAS.txt
+            motor/nativo/LICENCIAS.txt
+
+  # Abre la app en un Android emulado y mira que salga sonido
+  emulador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.50.4, cache: true }
+      - name: Motor
+        working-directory: motor
+        run: |
+          rustup target add x86_64-linux-android
+          cargo install cargo-ndk --locked
+          cargo ndk -P 26 -t x86_64 -o ../app/android/app/src/main/jniLibs build --release --locked -p cartucho-nativo
+      - name: App
+        working-directory: app
+        run: flutter build apk --release --target-platform android-x64
+      - name: Permiso para virtualizar
+        run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          script: bash app/tool/probar_android.sh
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.50.4, cache: true }
+      - name: Motor
+        working-directory: motor
+        run: |
+          cargo test --release --locked -p cartucho-nucleo -p cartucho-nativo
+          cargo build --release --locked -p cartucho-nativo
+      - name: App
+        working-directory: app
+        run: flutter build windows --release
+      - name: El motor quedó adentro y responde
+        shell: python
+        run: |
+          import ctypes as c, os
+          m = c.CDLL(os.path.abspath('app/build/windows/x64/runner/Release/cartucho.dll'))
+          m.cartucho_nuevo.restype = c.c_void_p
+          m.cartucho_orden.restype = c.c_void_p
+          m.cartucho_orden.argtypes = [c.c_void_p, c.c_char_p, c.c_size_t, c.POINTER(c.c_size_t)]
+          n, o = c.c_size_t(), b'{"orden":"demo","cual":0}'
+          r = c.string_at(m.cartucho_orden(m.cartucho_nuevo(), o, len(o), n), n.value)
+          assert b'Aventura' in r
+          print('responde', n.value, 'bytes')
+      - name: Licencias
+        run: |
+          cp motor/LICENCIAS.txt app/build/windows/x64/runner/Release/
+          cp motor/nativo/LICENCIAS.txt app/build/windows/x64/runner/Release/LICENCIAS-app.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cartucho-windows
+          path: app/build/windows/x64/runner/Release

@@ -37,6 +37,10 @@ rustup target add wasm32-unknown-unknown
 
 El `Editor` corre en la página y recibe las órdenes en JSON, por ejemplo `{"orden":"bpm","valor":140}`. El `Motor` corre en el hilo de audio: recibe el proyecto en un formato compacto con cada cambio, y avisa qué paso suena y el nivel de cada canal.
 
+## En una app
+
+`nativo/` es el motor como biblioteca con funciones de C, y además abre la salida de audio del equipo. La usa la app de `../app`.
+
 ## Lo que viene
 
 - **MP3** en el motor. Hoy la web lo hace con lamejs.

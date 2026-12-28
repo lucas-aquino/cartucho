@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["nucleo", "cli", "web"]
+members = ["nucleo", "cli", "web", "nativo"]
 default-members = ["nucleo", "cli"]
 
 [workspace.package]
