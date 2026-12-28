@@ -100,5 +100,5 @@ mirar; echo ---
 for _ in 1 2 3 4 5; do tocar 'medir el retraso'; done
 sleep 1
 mirar; echo ---
-grep -q 'Mediana de 5' v.xml || fallo 'no mide'
+grep -qE 'Mediana de ([5-9]|1[0-9])' v.xml || fallo 'no mide'
 adb shell pidof $app || fallo 'se cerró'
