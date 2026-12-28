@@ -394,7 +394,7 @@ $('name').oninput=e=>{S.ch[sel].name=e.target.value||'Canal';paint()};$('name').
 const fit=()=>{const a=S.pats[cur].d[sel].filter(Boolean).map(x=>x[0]);lo=clamp(Math.floor((a.length?Math.min(...a):S.ch[sel].base)/12)*12,24,84)};
 /* ---------- Piano roll a pantalla completa ---------- */
 const C=$('roll'),D=$('pr'),V=$('prc'),RUL=38;
-// Ancho de la columna izquierda: teclas, o nombre del track con M y S
+// Ancho de la columna izquierda: teclas, o nombre del track con M y S debajo
 let KW=46;
 // En las notas, las filas son tonos y cada celda un paso. En la canción, las filas son tracks y cada celda un beat
 let LOW=24,TOP=107;
@@ -411,7 +411,7 @@ let gk=null,gt=0;
 const guide=k=>{clearTimeout(gt);gk=k},unguide=()=>{clearTimeout(gt);if(gk!==null)gt=setTimeout(()=>{gk=null;roll()},900)};
 const head=()=>playing&&now&&act?.t!='rule'&&(SO?now.on:now.p==cur)?SO?now.a/4:now.s:ins;
 const area=()=>{const w=V.clientWidth-KW,h=V.clientHeight,vl=h>280&&!SO?52:0;return{w,h:h-RUL-vl,vl}};
-const bound=()=>{const{w,h}=area(),L=len();Z.cw=clamp(Z.cw,Math.max(SO?3:8,w/L),Math.max(140,w/L));Z.rh=clamp(Z.rh,Math.max(8,h/(TOP-LOW+1)),Math.max(60,SO?h/4:0));Z.x=clamp(Z.x,0,Math.max(0,L*Z.cw-w));Z.y=clamp(Z.y,0,Math.max(0,(TOP-LOW+1)*Z.rh-h))};
+const bound=()=>{const{w,h}=area(),L=len();Z.cw=clamp(Z.cw,Math.max(SO?3:8,w/L),Math.max(140,w/L));Z.rh=clamp(Z.rh,Math.max(SO?42:8,h/(TOP-LOW+1)),Math.max(60,SO?h/4:0));Z.x=clamp(Z.x,0,Math.max(0,L*Z.cw-w));Z.y=clamp(Z.y,0,Math.max(0,(TOP-LOW+1)*Z.rh-h))};
 const mini=()=>{const[x,w,h]=size(C),L=len(),a=seen(),ps=a.map(o=>o.n);if(w<50)return;x.fillStyle=K('#2b1216');x.fillRect(0,0,w,h);const sw=w/L;
  for(let s=0;s<L;s+=4){x.fillStyle=s/4%2?K('#3a1b21'):K('#4b262d');x.fillRect(s*sw,0,4*sw-1,h)}
  if(now&&now.p==cur){x.fillStyle=K('#f0b42940');x.fillRect(now.s*sw,0,sw,h)}
@@ -436,7 +436,7 @@ const roll=()=>{if(!RO&&!SO){mini();return miniS()}bound();const[x,w,h]=size(V),
  if(vl){x.save();x.beginPath();x.rect(KW,GB,w-KW,vl);x.clip();x.fillStyle=K('#1d090d');x.fillRect(KW,GB,w-KW,vl);a.forEach(o=>{const v=(vl-6)*o.v;x.fillStyle=ns.has(key(o))?'#fff':K('#e8788a');x.fillRect(X(o.s)+2,h-v,Math.max(3,Z.cw-4),v)});x.restore();x.fillStyle=K('#9b6a70');x.fillRect(0,GB,w,1);x.fillStyle=K('#f7ebe0');x.font='500 13px Archivo,sans-serif';x.fillText('Vol.',8,GB+vl/2)}
  // teclas
  x.save();x.beginPath();x.rect(0,RUL,KW,gh);x.clip();x.font=`500 ${Math.min(13,Math.max(10,Z.rh-6))}px Archivo,sans-serif`;
- for(let n=n1;n>=n0;n--){const b=SO||NN[n%12].length>1,y=Y(n);x.fillStyle=act&&act.key==n?K('#f0b429'):b?K('#1b0a0d'):K('#f4efe4');x.fillRect(0,y,KW-3,Z.rh-1);if(n%12==0||Z.rh>=17){x.fillStyle=b?K('#f4efe4'):K('#8e1b2e');x.fillText(SO?TOP-n+1:nn(n),SO?6:7,y+Z.rh/2)}if(SO){const k=TOP-n,H=Math.min(32,Z.rh-5),yy=y+(Z.rh-1-H)/2;x.textAlign='center';[['M',S.tm[k],26,'#e8405c','#fff'],['S',S.ts[k],57,'#f0b429','#1b0a0d']].forEach(([l,on,X0,c,d])=>{x.fillStyle=on?c:K('#4b262d');x.beginPath();x.roundRect(X0,yy,28,H,6);x.fill();x.fillStyle=on?d:K('#f7ebe0');x.fillText(l,X0+14,y+Z.rh/2)});x.textAlign='left'}}x.restore();
+ for(let n=n1;n>=n0;n--){const b=SO||NN[n%12].length>1,y=Y(n);x.fillStyle=act&&act.key==n?K('#f0b429'):b?K('#1b0a0d'):K('#f4efe4');x.fillRect(0,y,KW-3,Z.rh-1);if(n%12==0||Z.rh>=17){x.fillStyle=b?K('#f4efe4'):K('#8e1b2e');x.fillText(SO?'Track '+(TOP-n+1):nn(n),SO?3:7,SO?y+10:y+Z.rh/2)}if(SO){const k=TOP-n,H=Math.min(34,Z.rh-22),yy=y+18;x.textAlign='center';[['M',S.tm[k],1,'#e8405c','#fff'],['S',S.ts[k],29,'#f0b429','#1b0a0d']].forEach(([l,on,X0,c,d])=>{x.fillStyle=on?c:K('#4b262d');x.beginPath();x.roundRect(X0,yy,26,H,6);x.fill();x.fillStyle=on?d:K('#f7ebe0');x.fillText(l,X0+13,yy+H/2+1)});x.textAlign='left'}}x.restore();
  // regla: el número de paso y la barra de tiempo
  x.fillStyle=K('#1d090d');x.fillRect(0,0,w,RUL);x.save();x.beginPath();x.rect(KW,0,w-KW,h);x.clip();x.font='600 13px Archivo,sans-serif';
  const o=gk!==null&&a.find(o=>key(o)==gk),near=s=>o&&X(s)>X(o.s)-24&&X(s)<Math.max(X(end(o))+4,X(o.s)+62);
@@ -474,7 +474,7 @@ const went=(d,u,free)=>!free&&Math.abs(d)<Math.max(u*.5,fat?14:0)?0:Math.round(d
 const begin=p=>{guide(null);const l=list(),q=at(p),{h:gh,vl}=area();act={base:list(),b0:S.ch[sel].base,keep:[...ns],p,q,l};
  if(vl&&p.y>=RUL+gh){act.t='vel';return drag(p)}
  if(p.y<RUL||fat&&p.y<RUL+14&&Math.abs(q.cx-head()*Z.cw)<24){act.t='rule';return drag(p)}
- if(p.x<KW&&SO){act.t='ms';act.k=p.x<24?null:p.x<55.5?'tm':'ts';return}
+ if(p.x<KW&&SO){act.t='ms';act.k=q.cy-(TOP-q.n)*Z.rh<13?null:p.x<28?'tm':'ts';return}
  if(p.x<KW){act.t='key';act.key=q.n;ear(q.n);return roll()}
  const add=n=>{l.push(n);save((l));act.l=list();act.o=n;root(n.n);ear(n.n);act.nu=true;guide(key(n))};
  // La manito crea notas de 4 pasos y las deja elegidas; el lápiz repite el último largo
@@ -554,7 +554,7 @@ const centre=()=>{const p=seen().map(o=>o.n),m=p.length?(Math.max(...p)+Math.min
 $('rPal').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.p;fit();paint();$('rPal').children[cur].focus()}};
 const NAMES=[['rDraw','Dibujar notas','Poner patrones'],['rHand','Crear y mover notas','Poner y mover patrones'],['rSplit','Dividir notas en la barra de tiempo','Dividir patrones en la barra de tiempo'],['rCopy','Copiar notas','Copiar patrones'],['rDel','Borrar notas','Borrar patrones'],['rU','Subir un semitono','Subir un track'],['rD','Bajar un semitono','Bajar un track']];
 const open=song=>{if(RO||SO)return;swap(()=>{if(song)SO=true;else RO=true});D.classList.toggle('song',!!song);D.ariaLabel=song?'Canción':'Piano roll';V.ariaLabel=song?'Patrones de la canción':'Notas del instrumento';NAMES.forEach(([k,a,b])=>$(k).title=$(k).ariaLabel=song?b:a);
- Z=song?ZS:ZN;KW=song?90:46;LOW=song?0:24;TOP=song?S.tracks-1:107;ns.clear();ins=0;D.showModal();document.documentElement.style.overflow='hidden';if(!Z.cw)Z.cw=song?18:40;if(song)Z.x=Z.y=0;else centre();paint();
+ Z=song?ZS:ZN;KW=song?58:46;LOW=song?0:24;TOP=song?S.tracks-1:107;ns.clear();ins=0;D.showModal();document.documentElement.style.overflow='hidden';if(!Z.cw)Z.cw=song?18:40;if(song)Z.x=Z.y=0;else centre();paint();
  const h=song?'cancion':'piano';try{if(top==self&&location.hash!='#'+h){location.hash=h;pushed=true}}catch(e){}};
 // El botón Atrás del móvil también cierra
 const hide=()=>{if(!RO&&!SO)return;cancel();F.clear();pin=pend=null;busy=false;guide(null);ns.clear();swap(()=>{RO=SO=RS=false});ins=0;D.close();document.documentElement.style.overflow='';fit();paint()};
