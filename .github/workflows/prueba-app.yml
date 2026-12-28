@@ -26,6 +26,11 @@ jobs:
       - name: App
         working-directory: app
         run: flutter build apk --release --target-platform android-arm64,android-arm
+      - name: El motor quedó adentro
+        run: |
+          unzip -l app/build/app/outputs/flutter-apk/app-release.apk | tee lista.txt | grep '\.so'
+          grep -q lib/arm64-v8a/libcartucho.so lista.txt
+          grep -q lib/armeabi-v7a/libcartucho.so lista.txt
       - uses: actions/upload-artifact@v4
         with:
           name: cartucho-android
@@ -48,6 +53,18 @@ jobs:
       - name: App
         working-directory: app
         run: flutter build windows --release
+      - name: El motor quedó adentro y responde
+        shell: python
+        run: |
+          import ctypes as c, os
+          m = c.CDLL(os.path.abspath('app/build/windows/x64/runner/Release/cartucho.dll'))
+          m.cartucho_nuevo.restype = c.c_void_p
+          m.cartucho_orden.restype = c.c_void_p
+          m.cartucho_orden.argtypes = [c.c_void_p, c.c_char_p, c.c_size_t, c.POINTER(c.c_size_t)]
+          n, o = c.c_size_t(), b'{"orden":"demo","cual":0}'
+          r = c.string_at(m.cartucho_orden(m.cartucho_nuevo(), o, len(o), n), n.value)
+          assert b'Aventura' in r
+          print('responde', n.value, 'bytes')
       - name: Licencias
         run: |
           cp motor/LICENCIAS.txt app/build/windows/x64/runner/Release/
