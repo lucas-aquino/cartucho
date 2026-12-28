@@ -2,6 +2,7 @@
 
 ## En desarrollo
 
+- Mover o crear notas ya no las hace sonar mientras se reproduce la música.
 - Barra flotante para cambiar de pantalla: inicio, channel rack, piano roll, canción, exportar y configuración.
 - Varios proyectos guardados en el navegador, con recientes, guardar como y cargar desde un archivo.
 - Exportación a MP3 (128 a 320 kbps), WAV (16 o 24 bits) o archivo de proyecto.
