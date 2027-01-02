@@ -5,10 +5,13 @@
 //! Las órdenes con `vivo` son para mientras se mueve una perilla: cambian el proyecto sin anotarlo
 //! en el historial. [`Orden::Confirmar`] lo anota al soltar.
 
+use crate::curva::{Clase, Curva};
 use crate::demos;
-use crate::proyecto::{nombre_de_patron, Arpegio, Bloque, Canal, Destino, Forma, Lfo, Nota, Onda, Oscilador, Patron, Proyecto};
+use crate::proyecto::{
+    nombre_de_patron, Arpegio, Bloque, Canal, Destino, Lfo, Modulacion, Nota, Onda, Oscilador, Patron, Proyecto, Tipo, BANDAS,
+};
+use crate::proyecto::{HZ_BANDA, MAX_DB, MAX_TONO, MAX_VOCES, Q_BANDA};
 use crate::proyecto::{MAX_BEATS, MAX_CANALES, MAX_PASOS, MAX_PATRONES, MAX_TRACKS, NOTA_MAX, NOTA_MIN};
-use crate::proyecto::{MAX_DB, MAX_VOCES};
 use crate::secuenciador::{canal_suena, es_melodia, largo, track_suena, vuelta, Que};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -1076,9 +1079,7 @@ fn canal_nuevo(numero: usize) -> Canal {
         volumen,
         semitonos: 0.,
         fino: 0.,
-        ataque: 0.,
-        caida: 0.3,
-        sostenido: 0.5,
+        envolvente: Curva::adsr(0., 0.3, 0.5, 0.05),
         liberacion: 0.05,
         barrido: 0.,
         vibrato: 0.,
@@ -1090,7 +1091,8 @@ fn canal_nuevo(numero: usize) -> Canal {
         nombre: format!("Canal {numero}"),
         osciladores: [osc(true, Onda::Cuadrada, 1.), osc(false, Onda::Cuadrada, 0.6), osc(false, Onda::Triangular, 0.6)],
         lfo: Lfo::default(),
-        bandas: [0.; 3],
+        modulacion: Modulacion::default(),
+        bandas: BANDAS,
         legato: false,
         deslizar: 0.,
         base: 60,
@@ -1114,10 +1116,18 @@ fn ajustar(o: &mut Oscilador, campo: &str, valor: &Value, otros: bool) -> R {
         "vol" => o.volumen = n(0., 1.)?,
         "semi" => o.semitonos = n(-24., 24.)?.round(),
         "fine" => o.fino = n(-50., 50.)?.round(),
-        "attack" => o.ataque = n(0., 1.)?,
-        "decay" => o.caida = n(0.03, 2.)?,
-        "sus" => o.sostenido = n(0., 1.)?,
-        "release" => o.liberacion = n(0.01, 2.)?,
+        "env" => o.poner_envolvente(Curva::de_valor(valor, Clase::Volumen).ok_or("valor")?),
+        // Rehace la curva como ADSR: los puntos de más se pierden
+        "attack" | "decay" | "sus" | "release" => {
+            let mut a = o.adsr();
+            match campo {
+                "attack" => a[0] = n(0., 1.)?,
+                "decay" => a[1] = n(0.03, 2.)?,
+                "sus" => a[2] = n(0., 1.)?,
+                _ => a[3] = n(0.01, 2.)?,
+            }
+            o.poner_adsr(a);
+        }
         "slide" => o.barrido = n(-36., 36.)?,
         "vib" => o.vibrato = n(0., 1.)?,
         "uni" => o.voces = n(1., MAX_VOCES as f64)?.round() as usize,
@@ -1132,20 +1142,32 @@ fn ajustar_canal(c: &mut Canal, campo: &str, valor: &Value) -> R {
     let (si, clave) = (valor.as_bool().ok_or("valor"), valor.as_str());
     match campo {
         "lfo.on" => c.lfo.encendido = si?,
-        "lfo.wave" => {
-            c.lfo.forma = clave.and_then(Forma::de).ok_or("valor")?;
-            c.lfo.encendido = true;
-        }
+        "lfo.shape" => c.lfo.forma = Curva::de_valor(valor, Clase::Vuelta).ok_or("valor")?,
         "lfo.dest" => c.lfo.destino = clave.and_then(Destino::de).ok_or("valor")?,
         "lfo.rate" => c.lfo.velocidad = n(0.1, 20.)?,
         "lfo.depth" => c.lfo.cantidad = n(0., 1.)?,
         "lfo.delay" => c.lfo.entrada = n(0., 2.)?,
-        "eq.0" => c.bandas[0] = n(-MAX_DB, MAX_DB)?,
-        "eq.1" => c.bandas[1] = n(-MAX_DB, MAX_DB)?,
-        "eq.2" => c.bandas[2] = n(-MAX_DB, MAX_DB)?,
+        "mod.on" => c.modulacion.encendida = si?,
+        "mod.env" => c.modulacion.curva = Curva::de_valor(valor, Clase::Libre).ok_or("valor")?,
+        "mod.pitch" => c.modulacion.tono = n(-MAX_TONO, MAX_TONO)?,
+        "mod.vol" => c.modulacion.volumen = n(-1., 1.)?,
+        "mod.duty" => c.modulacion.pulso = n(-1., 1.)?,
+        "mod.det" => c.modulacion.apertura = n(-1., 1.)?,
+        "mod.lfo" => c.modulacion.lfo = n(-1., 1.)?,
         "legato" => c.legato = si?,
         "glide" => c.deslizar = n(0., 1.)?,
-        _ => return Err("campo"),
+        _ => {
+            // Las bandas: "eq.1.hz"
+            let (i, que) = campo.strip_prefix("eq.").and_then(|x| x.split_once('.')).ok_or("campo")?;
+            let b = i.parse::<usize>().ok().and_then(|i| c.bandas.get_mut(i)).ok_or("campo")?;
+            match que {
+                "type" => b.tipo = clave.and_then(Tipo::de).ok_or("valor")?,
+                "hz" => b.hz = n(HZ_BANDA.0, HZ_BANDA.1)?,
+                "db" => b.db = n(-MAX_DB, MAX_DB)?,
+                "q" => b.q = n(Q_BANDA.0, Q_BANDA.1)?,
+                _ => return Err("campo"),
+            }
+        }
     }
     Ok(())
 }
@@ -1159,7 +1181,7 @@ fn azar(c: &Canal, largo: usize, semilla: u32) -> Vec<Nota> {
         x ^= x << 5;
         x % n
     };
-    let golpe = !c.osciladores.iter().any(|o| o.encendido && o.sostenido > 0.);
+    let golpe = !c.osciladores.iter().any(|o| o.encendido && o.envolvente.sostiene());
     let raiz = c.base as i32 / 12 * 12 + 9 - if c.base % 12 < 9 { 12 } else { 0 };
     let mut l: Vec<Nota> = vec![];
     for paso in 0..largo {

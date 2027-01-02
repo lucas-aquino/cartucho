@@ -10,6 +10,7 @@
 //!
 //! Vocabulario: un paso es una cajita; un beat, 4 pasos; un compás, 4 beats.
 
+pub mod curva;
 pub mod demos;
 pub mod editor;
 pub mod exportar;

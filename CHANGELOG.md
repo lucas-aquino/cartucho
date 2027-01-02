@@ -4,7 +4,10 @@
 
 - App para Android y Windows, en Flutter, con el mismo motor: inicio con los proyectos guardados, channel rack, mixer, editor de instrumento, metrónomo, piano roll, canción, exportación a MP3, WAV o proyecto, visualizador de audio, tema negro o granate, configuración e icono.
 
-- Sintetizador, en la app: un LFO por instrumento (tono, volumen o ancho de pulso), ecualizador de 3 bandas, legato con deslizamiento y hasta 8 voces por oscilador. Los proyectos de antes suenan igual.
+- Envelopes que se dibujan, en la app: cada oscilador tiene una curva con los puntos que haga falta en lugar del ADSR, y hay un segundo envelope por instrumento que mueve a la vez el tono, el volumen, el pulso, la apertura y el LFO.
+- Un LFO por instrumento (tono, volumen o ancho de pulso), con la forma que se le dibuje.
+- Ecualizador de 3 bandas: cada una con su frecuencia, su ganancia, su ancho y su tipo (cortes, graves, campana, agudos y muesca).
+- Legato con deslizamiento y hasta 8 voces por oscilador. Los proyectos de antes suenan igual.
 - Un pianito de una octava debajo del instrumento, para probarlo; también con varios dedos y con el teclado de la computadora.
 
 ## v0.1.0 (28 de diciembre de 2026)

@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../controles.dart';
+import '../curva.dart';
 import '../estudio.dart';
 import '../iconos.dart';
 import '../motor.dart';
@@ -24,17 +25,8 @@ const _ondas = {
 };
 const _arpegios = {'none': 'Sin arpegio', 'oct': 'Octava', 'maj': 'Mayor', 'min': 'Menor', 'sus': 'Suspendido', 'sept': 'Séptima'};
 
-String _tiempo(num v) => v < 1 ? '${(v * 1000).round()} ms' : '${v.toStringAsFixed(2).replaceFirst('.', ',')} s';
 String _porciento(num v) => '${(v * 100).round()} %';
 String _conSigno(num v, String unidad) => '${v > 0 ? '+' : ''}${v.round()} $unidad';
-
-const _formas = {
-  'sin': ('Senoidal', 'M2 9C6 1 11 1 15 9S24 17 28 9S37 1 41 9'),
-  'tri': ('Triangular', 'M2 9L9 3L22 15L35 3L42 9'),
-  'sq': ('Cuadrada', 'M2 15V3H12V15H22V3H32V15H42'),
-  'saw': ('Sierra', 'M2 15L21 3V15L40 3V15'),
-  'rnd': ('Al azar', 'M2 11H9V4H16V14H23V7H30V15H37V3H42'),
-};
 
 /// Las ondas solo se dibujan: el nombre lo dicen el globo y los lectores de pantalla
 Widget _onda(String dibujo, double ancho) => SvgPicture.string(
@@ -52,8 +44,10 @@ class Instrumento extends StatelessWidget {
     final canales = e.proyecto['ch'] as List, c = canales[e.canal], osciladores = c['osc'] as List;
     final pestanas = [
       for (var i = 0; i < 3; i++) ('Osc ${i + 1}', 'Oscilador ${i + 1}', osciladores[i]['on'] as bool),
+      ('ENV', 'Envelope 2', c['mod']['on'] as bool),
       ('LFO', 'LFO', c['lfo']['on'] as bool),
-      ('EQ', 'Ecualizador', (c['eq'] as List).any((x) => x != 0)),
+      // Los cortes y la muesca actúan siempre
+      ('EQ', 'Ecualizador', (c['eq'] as List).any((b) => b['db'] != 0 || !['ls', 'bell', 'hs'].contains(b['type']))),
     ];
     return Seccion(
       children: [
@@ -86,8 +80,9 @@ class Instrumento extends StatelessWidget {
             borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
           ),
           child: switch (e.osc) {
-            3 => _Lfo(e),
-            4 => _Ecualizador(e),
+            3 => _Modulacion(e),
+            4 => _Lfo(e),
+            5 => _Ecualizador(e, key: ValueKey(e.canal)),
             _ => _oscilador(osciladores),
           },
         ),
@@ -164,18 +159,19 @@ class Instrumento extends StatelessWidget {
             p('det', 'Apertura', 0, 100, 1, (v) => '±${v.round()} ct', activa: o['uni'] > 1),
           ],
         ),
-        _Envolvente(e, o),
-        Perillas(
-          children: [
-            p('attack', 'Ataque', 0, 1, .01, _tiempo),
-            p('decay', 'Caída', .03, 2, .01, _tiempo),
-            p('sus', 'Sostenido', 0, 1, .05, _porciento),
-            // Sin sostenido el sonido es un golpe: no hay nada que soltar
-            p('release', 'Liberación', .01, 2, .01, _tiempo, activa: o['sus'] > 0),
-            p('slide', 'Barrido de tono', -36, 36, 1, (v) => _conSigno(v, 'st')),
-            p('vib', 'Vibrato', 0, 1, .05, _porciento),
-          ],
+        EditorDeCurva(
+          key: ValueKey(('osc', e.canal, e.osc)),
+          etiqueta: 'Envelope del oscilador',
+          clase: ClaseDeCurva.volumen,
+          activa: on,
+          leer: () => e.proyecto['ch'][e.canal]['osc'][e.osc]['env'],
+          alCambiar: (v, {vivo = true}) => e.oscilador('env', v, vivo: vivo),
+          alSoltar: () {
+            e.confirmar();
+            e.probarSonido();
+          },
         ),
+        Perillas(children: [p('slide', 'Barrido de tono', -36, 36, 1, (v) => _conSigno(v, 'st')), p('vib', 'Vibrato', 0, 1, .05, _porciento)]),
         Opacity(
           opacity: on ? 1 : .4,
           child: IgnorePointer(
@@ -207,15 +203,15 @@ class Instrumento extends StatelessWidget {
           color: i == e.osc ? Tono.boton : Tono.panel,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
         ),
-        child: Row(
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 4,
           children: [
             Container(
               width: 7,
               height: 7,
               decoration: BoxDecoration(shape: BoxShape.circle, color: encendido ? Tono.dorado : Tono.borde),
             ),
-            const SizedBox(width: 5),
             Text(
               corto,
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: i == e.osc ? Tono.crema : Tono.suave),
@@ -284,164 +280,87 @@ class _NombreState extends State<_Nombre> {
   );
 }
 
-/// El gráfico ADSR. Cada tramo usa escala de raíz para que los tiempos cortos se vean.
-class _Envolvente extends StatefulWidget {
-  const _Envolvente(this.e, this.o);
+Widget _encender(String etiqueta, bool on, VoidCallback alTocar) => Boton(
+  etiqueta: etiqueta,
+  ancho: 76,
+  marcado: on,
+  color: on ? Tono.dorado : Tono.panel,
+  alTocar: alTocar,
+  child: Text(
+    on ? 'On' : 'Off',
+    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: on ? Tono.sobreDorado : Tono.crema),
+  ),
+);
+
+/// La segunda envolvente: una curva que mueve varias cosas a la vez.
+class _Modulacion extends StatelessWidget {
+  const _Modulacion(this.e);
   final Estudio e;
-  final Json o;
 
   @override
-  State<_Envolvente> createState() => _EnvolventeState();
-}
-
-/// Qué parte del ancho ocupa cada tramo y cuántos segundos son el máximo
-const _tramos = {'attack': (.24, 1.0), 'decay': (.3, 2.0), 'release': (.3, 2.0)};
-
-class _Forma {
-  _Forma(Json o, Size t) : ancho = t.width - margen * 2, alto = t.height - arriba - abajo {
-    double x(String k) => sqrt((o[k] as num) / _tramos[k]!.$2) * _tramos[k]!.$1 * ancho;
-    sostenido = (o['sus'] as num).toDouble();
-    ataque = margen + x('attack');
-    caida = ataque + x('decay');
-    suelta = caida + ancho * .16;
-    fin = suelta + x('release');
-  }
-  static const margen = 14.0, arriba = 16.0, abajo = 26.0;
-  final double ancho, alto;
-  late final double sostenido, ataque, caida, suelta, fin;
-
-  bool get golpe => sostenido <= 0;
-  double y(double v) => arriba + alto * (1 - v);
-  Map<String, Offset> get puntos => {'attack': Offset(ataque, y(1)), 'decay': Offset(caida, y(sostenido)), if (!golpe) 'release': Offset(fin, y(0))};
-}
-
-class _EnvolventeState extends State<_Envolvente> {
-  static const _alto = 170.0;
-  String? _punto;
-  Size _t = Size.zero;
-  Estudio get e => widget.e;
-
-  String? _cerca(Offset p) {
-    if (widget.o['on'] != true) return null;
-    final a = _Forma(widget.o, _t).puntos.entries.toList()..sort((a, b) => (a.value - p).distance.compareTo((b.value - p).distance));
-    // Zona generosa para el dedo; más lejos, la página se desliza
-    return (a.first.value - p).distance < 52 ? a.first.key : null;
-  }
-
-  void _mover(Offset p) {
-    final k = _punto;
-    if (k == null) return;
-    final f = _Forma(widget.o, _t);
-    final (parte, tope) = _tramos[k]!;
-    final desde = {'attack': _Forma.margen, 'decay': f.ataque, 'release': f.suelta}[k]!;
-    final minimo = {'attack': 0.0, 'decay': .03, 'release': .01}[k]!;
-    final v = pow(((p.dx - desde) / (parte * f.ancho)).clamp(0.0, 1.0), 2) * tope;
-    if (k == 'decay') e.oscilador('sus', ((1 - (p.dy - _Forma.arriba) / f.alto).clamp(0.0, 1.0) * 20).round() / 20);
-    e.oscilador(k, ((v * 100).round() / 100).clamp(minimo, tope));
-  }
-
-  void _soltar() {
-    if (_punto == null) return;
-    setState(() => _punto = null);
-    e.confirmar();
-    e.probarSonido();
-  }
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (_, caja) {
-      _t = Size(caja.maxWidth, _alto);
-      return Semantics(
-        container: true,
-        label: 'Gráfico ADSR. Los mismos valores están en los controles de abajo.',
-        child: RawGestureDetector(
-          gestures: {
-            Agarre: GestureRecognizerFactoryWithHandlers<Agarre>(
-              () => Agarre(vale: (p) => _cerca(p) != null),
-              (a) => a.vale = (p) => _cerca(p) != null,
-            ),
-          },
-          child: Listener(
-            onPointerDown: (t) {
-              if (t.buttons == kPrimaryButton) setState(() => _punto = _cerca(t.localPosition));
-            },
-            onPointerMove: (t) => _mover(t.localPosition),
-            onPointerUp: (_) => _soltar(),
-            onPointerCancel: (_) => _soltar(),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: CustomPaint(size: _t, painter: _DibujoEnvolvente(widget.o, _punto)),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
-
-class _DibujoEnvolvente extends CustomPainter {
-  _DibujoEnvolvente(this.o, this.punto);
-  final Json o;
-  final String? punto;
-
-  @override
-  void paint(Canvas lienzo, Size t) {
-    final f = _Forma(o, t), piso = f.y(0), opaco = o['on'] == true ? 1.0 : .4;
-    Paint tinta(Color c) => Paint()..color = c.withValues(alpha: opaco);
-    lienzo.drawRect(Offset.zero & t, Paint()..color = Tono.lienzo);
-    for (var i = 0; i <= 4; i++) {
-      lienzo.drawRect(Rect.fromLTWH(_Forma.margen, f.y(i / 4), f.ancho, 1), Paint()..color = Tono.apagado);
+  Widget build(BuildContext context) {
+    final c = e.proyecto['ch'][e.canal];
+    final Json m = c['mod'];
+    final bool on = m['on'];
+    final prendidos = (c['osc'] as List).where((o) => o['on']);
+    final hayPulso = prendidos.any((o) => (o['wave'] as String).startsWith('p'));
+    void escuchar() {
+      final t = (e.proyecto['ch'][e.canal]['mod']['env']['p'] as List).fold<num>(0, (t, p) => t + p[0]);
+      e.probarSonido((t + .1).clamp(.4, 3.0).toDouble());
     }
-    final pts = [
-      Offset(_Forma.margen, piso),
-      Offset(f.ataque, f.y(1)),
-      Offset(f.caida, f.y(f.sostenido)),
-      if (!f.golpe) ...[Offset(f.suelta, f.y(f.sostenido)), Offset(f.fin, piso)],
-    ];
-    // El relleno, en columnas y escalones como en los juegos de 8 bits
-    final fin = pts.last.dx;
-    var i = 1;
-    for (var x = _Forma.margen; x < fin; x += 6) {
-      while (i < pts.length - 1 && pts[i].dx < x + 3) {
-        i++;
-      }
-      final a = pts[i - 1], b = pts[i];
-      final v = b.dx > a.dx ? a.dy + (b.dy - a.dy) * ((x + 3 - a.dx) / (b.dx - a.dx)).clamp(0.0, 1.0) : b.dy;
-      final l = ((piso - v) / f.alto * 15).round() / 15 * f.alto;
-      lienzo.drawRect(Rect.fromLTWH(x, piso - l, min(5, fin - x), l), tinta(Tono.rojo));
-    }
-    lienzo.drawPath(
-      Path()..addPolygon(pts, false),
-      tinta(Tono.dorado)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
+
+    Widget p(String campo, String nombre, double tope, double salto, String Function(num) texto, {bool sirve = true}) => Perilla(
+      nombre: nombre,
+      valor: m[campo],
+      desde: -tope,
+      hasta: tope,
+      salto: salto,
+      texto: texto,
+      activa: on && (sirve || m[campo] != 0),
+      alMover: (v) => e.sonido('mod.$campo', v),
+      alSoltar: () {
+        e.confirmar();
+        escuchar();
+      },
     );
-    var ultima = -9.0;
-    for (final (letra, a, b) in [
-      ('A', _Forma.margen, f.ataque),
-      ('D', f.ataque, f.caida),
-      if (!f.golpe) ...[('S', f.caida, f.suelta), ('R', f.suelta, f.fin)],
-    ]) {
-      final x = max(ultima + 16, (a + b) / 2);
-      ultima = x;
-      final texto = TextPainter(
-        text: TextSpan(
-          text: letra,
-          style: const TextStyle(fontFamily: 'Geist', fontWeight: FontWeight.w600, fontSize: 13, color: Tono.crema),
+    String cuanto(num v) => _conSigno(v * 100, '%');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        EditorDeCurva(
+          key: ValueKey(('mod', e.canal)),
+          etiqueta: 'Envelope 2',
+          clase: ClaseDeCurva.libre,
+          alLado: _encender('Envelope 2 encendido', on, () {
+            e.sonido('mod.on', !on, vivo: false);
+            escuchar();
+          }),
+          activa: on,
+          leer: () => e.proyecto['ch'][e.canal]['mod']['env'],
+          alCambiar: (v, {vivo = true}) {
+            e.sonido('mod.env', v, vivo: vivo);
+            if (!vivo) escuchar();
+          },
+          alSoltar: () {
+            e.confirmar();
+            escuchar();
+          },
         ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      texto.paint(lienzo, Offset(x - texto.width / 2, t.height - 12 - texto.height / 2));
-      texto.dispose();
-    }
-    for (final MapEntry(key: k, value: p) in f.puntos.entries) {
-      lienzo.drawCircle(p, k == punto ? 10 : 7, tinta(k == punto ? Tono.crema : Tono.dorado));
-      lienzo.drawCircle(p, 2.5, Paint()..color = const Color(0xff000000));
-    }
+        const Text('Mueve', style: TextStyle(color: Tono.suave, fontSize: 14)),
+        Perillas(
+          children: [
+            p('pitch', 'Tono', 36, 1, (v) => _conSigno(v, 'st')),
+            p('vol', 'Volumen', 1, .05, cuanto),
+            // Lo que ahora no tiene qué mover queda apagado
+            p('duty', 'Pulso', 1, .05, cuanto, sirve: hayPulso),
+            p('det', 'Apertura', 1, .05, (v) => _conSigno(v * 100, 'ct'), sirve: prendidos.any((o) => o['uni'] > 1)),
+            p('lfo', 'LFO', 1, .05, cuanto, sirve: c['lfo']['on']),
+          ],
+        ),
+      ],
+    );
   }
-
-  @override
-  bool shouldRepaint(_DibujoEnvolvente v) => v.o != o || v.punto != punto;
 }
 
 /// El movimiento que se repite, para todo el instrumento.
@@ -456,61 +375,36 @@ class _Lfo extends StatelessWidget {
     final bool on = l['on'];
     final String destino = l['dest'];
     // Que se alcance a oír al menos una vuelta
-    void escuchar() => e.probarSonido((1.5 / e.proyecto['ch'][e.canal]['lfo']['rate'] + e.proyecto['ch'][e.canal]['lfo']['delay']).clamp(.4, 2.0));
+    void escuchar() {
+      final l = e.proyecto['ch'][e.canal]['lfo'];
+      e.probarSonido((1.5 / l['rate'] + l['delay']).clamp(.4, 2.0));
+    }
+
+    void soltar() {
+      e.confirmar();
+      escuchar();
+    }
+
     void fijar(String campo, Object v) {
       e.sonido('lfo.$campo', v, vivo: false);
       escuchar();
     }
 
     Widget p(String nombre, double valor, double desde, double hasta, double salto, String Function(num) texto, ValueChanged<double> mover) =>
-        Perilla(
-          nombre: nombre,
-          valor: valor,
-          desde: desde,
-          hasta: hasta,
-          salto: salto,
-          texto: texto,
-          activa: on,
-          alMover: mover,
-          alSoltar: () {
-            e.confirmar();
-            escuchar();
-          },
-        );
+        Perilla(nombre: nombre, valor: valor, desde: desde, hasta: hasta, salto: salto, texto: texto, activa: on, alMover: mover, alSoltar: soltar);
     final hayPulso = (c['osc'] as List).any((o) => o['on'] && (o['wave'] as String).startsWith('p'));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LayoutBuilder(
-          builder: (_, caja) {
-            final columnas = caja.maxWidth < 300 ? 3 : 6, ancho = ((caja.maxWidth - (columnas - 1) * 6) / columnas).floorToDouble();
-            return Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final MapEntry(key: k, value: (nombre, dibujo)) in _formas.entries)
-                  Boton(
-                    etiqueta: 'LFO: $nombre',
-                    ancho: ancho,
-                    marcado: on && l['wave'] == k,
-                    color: on && l['wave'] == k ? Tono.rojo : Tono.panel,
-                    alTocar: () => fijar('wave', k),
-                    child: _onda(dibujo, ancho),
-                  ),
-                Boton(
-                  etiqueta: 'LFO encendido',
-                  ancho: ancho,
-                  marcado: on,
-                  color: on ? Tono.dorado : Tono.panel,
-                  alTocar: () => fijar('on', !on),
-                  child: Text(
-                    on ? 'On' : 'Off',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: on ? Tono.sobreDorado : Tono.crema),
-                  ),
-                ),
-              ],
-            );
-          },
+        EditorDeCurva(
+          key: ValueKey(('lfo', e.canal)),
+          etiqueta: 'Forma del LFO',
+          clase: ClaseDeCurva.vuelta,
+          alLado: _encender('LFO encendido', on, () => fijar('on', !on)),
+          activa: on,
+          leer: () => e.proyecto['ch'][e.canal]['lfo']['shape'],
+          alCambiar: (v, {vivo = true}) => vivo ? e.sonido('lfo.shape', v) : fijar('shape', v),
+          alSoltar: soltar,
         ),
         Eleccion(
           titulo: 'Mueve',
@@ -536,7 +430,7 @@ class _Lfo extends StatelessWidget {
               (v) => destino == 'pitch' ? '±${(12 * v * v).toStringAsFixed(1).replaceFirst('.', ',')} st' : _porciento(v),
               (v) => e.sonido('lfo.depth', v),
             ),
-            p('Entrada', (l['delay'] as num).toDouble(), 0, 2, .05, _tiempo, (v) => e.sonido('lfo.delay', v)),
+            p('Entrada', (l['delay'] as num).toDouble(), 0, 2, .05, enTiempo, (v) => e.sonido('lfo.delay', v)),
           ],
         ),
       ],
@@ -544,11 +438,21 @@ class _Lfo extends StatelessWidget {
   }
 }
 
-const _bandas = ['Graves', 'Medios', 'Agudos'];
+/// Los tipos de banda: clave en el archivo, nombre y dibujo
+const _tipos = {
+  'hp': ('Corte de graves', 'M3 16C9 16 11 6 19 6H41'),
+  'ls': ('Graves', 'M3 4H13C20 4 20 13 27 13H41'),
+  'bell': ('Campana', 'M3 14H9C17 14 18 4 22 4S27 14 35 14H41'),
+  'hs': ('Agudos', 'M3 13H17C24 13 24 4 31 4H41'),
+  'lp': ('Corte de agudos', 'M3 6H25C33 6 35 16 41 16'),
+  'notch': ('Muesca', 'M3 5H13C20 5 21 11 22 16C23 11 24 5 31 5H41'),
+};
+bool _esCorte(Json b) => b['type'] == 'hp' || b['type'] == 'lp';
+double _enDb(num q) => 20 * log(q) / ln10;
 
-/// Tres bandas, que se mueven desde la curva o desde los controles.
+/// Tres bandas: cada una se arrastra a lo ancho (la frecuencia) y a lo alto.
 class _Ecualizador extends StatefulWidget {
-  const _Ecualizador(this.e);
+  const _Ecualizador(this.e, {super.key});
   final Estudio e;
 
   @override
@@ -556,43 +460,74 @@ class _Ecualizador extends StatefulWidget {
 }
 
 class _EcualizadorState extends State<_Ecualizador> {
-  static const _alto = 170.0;
+  static const _alto = 180.0;
   Estudio get e => widget.e;
-  int? _punto;
+  int _banda = 0;
+  bool _agarrada = false, _movio = false;
   Size _t = Size.zero;
+  List get _bandas => e.proyecto['ch'][e.canal]['eq'];
+
+  void _poner(String campo, Object v, {bool vivo = true}) => e.sonido('eq.$_banda.$campo', v, vivo: vivo);
 
   void _mover(Offset p) {
-    final i = _punto;
-    if (i != null) e.sonido('eq.$i', _Curva.db(p.dy, _t).round());
+    if (!_agarrada) return;
+    _movio = true;
+    final f = _Curva.frecuencia(p.dx, _t), db = _Curva.db(p.dy, _t);
+    final Json b = _bandas[_banda];
+    _poner('hz', _redonda(f));
+    if (_esCorte(b)) {
+      _poner('q', pow(10, db.round() / 20));
+    } else if (b['type'] != 'notch') {
+      _poner('db', db.round());
+    }
   }
 
+  static num _redonda(num f) => f < 200 ? f.round() : (f < 2000 ? (f / 10).round() * 10 : (f / 100).round() * 100);
+
   void _soltar() {
-    if (_punto == null) return;
-    setState(() => _punto = null);
-    e.confirmar();
-    e.probarSonido();
+    if (!_agarrada) return;
+    setState(() => _agarrada = false);
+    if (_movio) {
+      e.confirmar();
+      e.probarSonido();
+    }
+    _movio = false;
   }
 
   int? _cerca(Offset p) {
-    // Toda la columna de la banda sirve para agarrarla
-    final x = [for (var i = 0; i < 3; i++) (_Curva.x(_Curva.hz[i], _t) - p.dx).abs()];
-    final i = x.indexOf(x.reduce(min));
-    return (_Curva.y(e.proyecto['ch'][e.canal]['eq'][i], _t) - p.dy).abs() < 52 && x[i] < 60 ? i : null;
+    // Si están encimadas, primero la elegida
+    final d = [for (var i = 0; i < 3; i++) (_Curva.punto(_bandas[i], _t) - p).distance - (i == _banda ? 6 : 0)];
+    final i = d.indexOf(d.reduce(min));
+    return d[i] < 46 ? i : null;
   }
 
   @override
   Widget build(BuildContext context) {
-    final db = [for (final x in e.proyecto['ch'][e.canal]['eq']) (x as num).toDouble()];
+    final Json b = _bandas[_banda];
+    final String tipo = b['type'];
+    Widget p(String nombre, double valor, double desde, double hasta, double salto, String Function(num) texto, ValueChanged<double> mover) =>
+        Perilla(
+          nombre: nombre,
+          valor: valor,
+          desde: desde,
+          hasta: hasta,
+          salto: salto,
+          texto: texto,
+          alMover: mover,
+          alSoltar: () {
+            e.confirmar();
+            e.probarSonido();
+          },
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
       children: [
         LayoutBuilder(
           builder: (_, caja) {
             _t = Size(caja.maxWidth, _alto);
             return Semantics(
               container: true,
-              label: 'Curva del ecualizador. Los mismos valores están en los controles de abajo.',
+              label: 'Curva del ecualizador. Los valores de la banda elegida están en los controles de abajo.',
               child: RawGestureDetector(
                 gestures: {
                   Agarre: GestureRecognizerFactoryWithHandlers<Agarre>(
@@ -602,74 +537,124 @@ class _EcualizadorState extends State<_Ecualizador> {
                 },
                 child: Listener(
                   onPointerDown: (t) {
-                    if (t.buttons == kPrimaryButton) setState(() => _punto = _cerca(t.localPosition));
+                    final i = _cerca(t.localPosition);
+                    if (t.buttons != kPrimaryButton || i == null || _agarrada) return;
+                    setState(() {
+                      _banda = i;
+                      _agarrada = true;
+                    });
                   },
                   onPointerMove: (t) => _mover(t.localPosition),
                   onPointerUp: (_) => _soltar(),
                   onPointerCancel: (_) => _soltar(),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: CustomPaint(size: _t, painter: _Curva(db, _punto)),
+                    child: CustomPaint(size: _t, painter: _Curva(_bandas, _banda, _agarrada)),
                   ),
                 ),
               ),
             );
           },
         ),
+        Eleccion(
+          titulo: 'Banda',
+          valor: _banda,
+          opciones: const {0: '1', 1: '2', 2: '3'},
+          fondo: Tono.panel,
+          alElegir: (int i) => setState(() => _banda = i),
+        ),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (_, caja) {
+            final columnas = caja.maxWidth < 300 ? 3 : 6, ancho = ((caja.maxWidth - (columnas - 1) * 6) / columnas).floorToDouble();
+            return Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final MapEntry(key: k, value: (nombre, dibujo)) in _tipos.entries)
+                  Boton(
+                    etiqueta: nombre,
+                    ancho: ancho,
+                    marcado: tipo == k,
+                    color: tipo == k ? Tono.rojo : Tono.panel,
+                    alTocar: () {
+                      _poner('type', k, vivo: false);
+                      e.probarSonido();
+                    },
+                    child: _onda(dibujo, ancho),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 12),
         Perillas(
+          minimo: 2,
           children: [
-            for (final (i, nombre) in _bandas.indexed)
-              Perilla(
-                nombre: nombre,
-                valor: db[i],
-                desde: -12,
-                hasta: 12,
-                salto: 1,
-                texto: (v) => _conSigno(v, 'dB'),
-                alMover: (v) => e.sonido('eq.$i', v),
-                alSoltar: () {
-                  e.confirmar();
-                  e.probarSonido();
-                },
-              ),
+            // De a octavas
+            p('Frecuencia', log(b['hz']) / ln2, log(40) / ln2, log(16000) / ln2, .05, (v) => _hz(_redonda(pow(2, v))), (v) {
+              _poner('hz', _redonda(pow(2, v)).clamp(40, 16000));
+            }),
+            if (_esCorte(b))
+              p('Resonancia', _enDb(b['q']), -12, 12, 1, (v) => _conSigno(v, 'dB'), (v) => _poner('q', pow(10, v / 20)))
+            else if (tipo != 'notch')
+              p('Ganancia', (b['db'] as num).toDouble(), -12, 12, 1, (v) => _conSigno(v, 'dB'), (v) => _poner('db', v)),
+            if (tipo == 'bell' || tipo == 'notch')
+              p('Ancho', -log(b['q']) / ln2, -3, 2, .05, (v) => '${_octavas(pow(2, -v)).toStringAsFixed(1).replaceFirst('.', ',')} oct', (v) {
+                _poner('q', pow(2, -v));
+              }),
           ],
         ),
       ],
     );
   }
+
+  static String _hz(num f) => f < 1000 ? '${f.round()} Hz' : '${(f / 1000).toStringAsFixed(1).replaceFirst('.', ',')} kHz';
+  static double _octavas(num q) {
+    final x = 1 / (2 * q);
+    return 2 / ln2 * log(x + sqrt(x * x + 1));
+  }
 }
 
 class _Curva extends CustomPainter {
-  _Curva(this.bandas, this.punto);
-  final List<double> bandas;
-  final int? punto;
+  _Curva(this.bandas, this.elegida, this.agarrada);
+  final List bandas;
+  final int elegida;
+  final bool agarrada;
 
-  /// Las mismas de motor/nucleo/src/sonido/ecualizador.rs
-  static const hz = [250.0, 1000.0, 4000.0];
-  static const _ancho = .7, _borde = 16.0, _desde = 40.0, _hasta = 16000.0;
+  static const _margen = 12.0, _borde = 16.0, _desde = 40.0, _hasta = 16000.0;
 
-  static double x(double f, Size t) => log(f / _desde) / log(_hasta / _desde) * t.width;
+  static double x(num f, Size t) => _margen + log(f / _desde) / log(_hasta / _desde) * (t.width - _margen * 2);
+  static double frecuencia(double x, Size t) => _desde * pow(_hasta / _desde, ((x - _margen) / (t.width - _margen * 2)).clamp(0.0, 1.0)).toDouble();
   static double y(num db, Size t) => t.height / 2 - db / 12 * (t.height / 2 - _borde);
   static double db(double y, Size t) => ((t.height / 2 - y) / (t.height / 2 - _borde) * 12).clamp(-12.0, 12.0);
+  static Offset punto(Json b, Size t) =>
+      Offset(x(b['hz'], t), y(_esCorte(b) ? _enDb(b['q']).clamp(-12, 12) : (b['type'] == 'notch' ? 0 : b['db']), t));
 
-  /// Cuánto cambia una banda a una frecuencia, en dB
-  static double _mide(int banda, double db, double f) {
-    if (db == 0) return 0;
-    final g = pow(10, db / 40).toDouble(), w = 2 * pi * hz[banda] / 48000, s = sin(w), c = cos(w);
+  /// Cuánto cambia una banda a una frecuencia, en dB: las fórmulas de motor/nucleo/src/sonido/ecualizador.rs
+  static double mide(Json banda, double f) {
+    final String tipo = banda['type'];
+    final g = pow(10, banda['db'] / 40).toDouble(), w = 2 * pi * banda['hz'] / 48000, c = cos(w), al = sin(w) / (2 * banda['q']);
     final List<double> b, a;
-    if (banda == 1) {
-      final al = s / (2 * _ancho);
+    if (tipo == 'bell') {
       b = [1 + al * g, -2 * c, 1 - al * g];
       a = [1 + al / g, -2 * c, 1 - al / g];
+    } else if (tipo == 'notch') {
+      b = [1, -2 * c, 1];
+      a = [1 + al, -2 * c, 1 - al];
+    } else if (_esCorte(banda)) {
+      final v = tipo == 'hp' ? 1 : -1, k = 1 + c * v;
+      b = [k / 2, -v * k, k / 2];
+      a = [1 + al, -2 * c, 1 - al];
     } else {
-      final v = banda == 0 ? 1 : -1, k = c * v, r = 2 * sqrt(g) * s * sqrt1_2, mas = g + 1, menos = g - 1;
+      final v = tipo == 'ls' ? 1 : -1, k = c * v, r = 2 * sqrt(g) * al, mas = g + 1, menos = g - 1;
       b = [g * (mas - menos * k + r), v * 2 * g * (menos - mas * k), g * (mas - menos * k - r)];
       a = [mas + menos * k + r, v * -2 * (menos + mas * k), mas + menos * k - r];
     }
     final q = 2 * pi * f / 48000;
     double fuerza(List<double> p) =>
         pow(p[0] + p[1] * cos(q) + p[2] * cos(2 * q), 2).toDouble() + pow(p[1] * sin(q) + p[2] * sin(2 * q), 2).toDouble();
-    return 10 * log(fuerza(b) / fuerza(a)) / ln10;
+    return 10 * log(max(1e-12, fuerza(b)) / fuerza(a)) / ln10;
   }
 
   @override
@@ -678,16 +663,20 @@ class _Curva extends CustomPainter {
     for (final v in [-12, -6, 0, 6, 12]) {
       l.drawRect(Rect.fromLTWH(0, y(v, t), t.width, 1), Paint()..color = v == 0 ? Tono.borde : Tono.apagado);
     }
+    for (final f in [100, 1000, 10000]) {
+      l.drawRect(Rect.fromLTWH(x(f, t), 0, 1, t.height), Paint()..color = Tono.apagado);
+    }
     final curva = Path();
-    for (var px = 0.0; px <= t.width; px += 3) {
-      final f = _desde * pow(_hasta / _desde, px / t.width);
+    for (var px = 0.0; px <= t.width; px += 2) {
+      // Hasta los bordes, también fuera de lo que se puede elegir
+      final f = _desde * pow(_hasta / _desde, (px - _margen) / (t.width - _margen * 2)).toDouble();
       var suma = 0.0;
-      for (var i = 0; i < 3; i++) {
-        suma += _mide(i, bandas[i], f);
+      for (final Json b in bandas) {
+        suma += mide(b, f);
       }
-      final alto = y(suma, t);
+      final alto = y(suma.clamp(-60, 60), t);
       px == 0 ? curva.moveTo(0, alto) : curva.lineTo(px, alto);
-      l.drawRect(Rect.fromLTRB(px, min(alto, y(0, t)), px + 2, max(alto, y(0, t))), Paint()..color = Tono.rojo.withValues(alpha: .6));
+      if (px % 6 == 0) l.drawRect(Rect.fromLTRB(px, min(alto, y(0, t)), px + 5, max(alto, y(0, t))), Paint()..color = Tono.rojo);
     }
     l.drawPath(
       curva,
@@ -696,10 +685,19 @@ class _Curva extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
-    for (var i = 0; i < 3; i++) {
-      final p = Offset(x(hz[i], t), y(bandas[i], t));
-      l.drawCircle(p, i == punto ? 10 : 7, Paint()..color = i == punto ? Tono.crema : Tono.dorado);
-      l.drawCircle(p, 2.5, Paint()..color = const Color(0xff000000));
+    // La elegida va arriba de las otras
+    for (final i in [0, 1, 2]..sort((a, b) => (a == elegida ? 1 : 0) - (b == elegida ? 1 : 0))) {
+      final p = punto(bandas[i], t), si = i == elegida;
+      l.drawCircle(p, si && agarrada ? 13 : 10, Paint()..color = si ? Tono.crema : Tono.dorado);
+      final numero = TextPainter(
+        text: TextSpan(
+          text: '${i + 1}',
+          style: const TextStyle(fontFamily: 'Geist', fontWeight: FontWeight.w700, fontSize: 12, color: Color(0xff000000)),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      numero.paint(l, p - Offset(numero.width / 2, numero.height / 2));
+      numero.dispose();
     }
   }
 
@@ -764,7 +762,7 @@ class _PianitoState extends State<Pianito> {
     final c = e.proyecto['ch'][e.canal];
     final bool legato = c['legato'];
     // A los golpes, que se apagan solos, no hay nada que ligarles
-    final tonal = (c['osc'] as List).any((o) => o['on'] && o['sus'] > 0);
+    final tonal = (c['osc'] as List).any((o) => o['on'] && o['env']['sus'] != null);
     final base = e.octava;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -793,7 +791,7 @@ class _PianitoState extends State<Pianito> {
                 desde: 0,
                 hasta: 1,
                 salto: .01,
-                texto: _tiempo,
+                texto: enTiempo,
                 activa: tonal && legato,
                 alMover: (v) => e.sonido('glide', v),
                 alSoltar: e.confirmar,

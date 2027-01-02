@@ -22,7 +22,7 @@ class Estudio extends ChangeNotifier {
   String? abierto;
   int patron = 0, canal = 0;
 
-  /// La pestaña del instrumento: los tres osciladores, el LFO y el ecualizador
+  /// La pestaña del instrumento: los tres osciladores, el envelope 2, el LFO y el ecualizador
   int osc = 0;
 
   /// Lo que se oye ahora
@@ -324,12 +324,27 @@ class Estudio extends ChangeNotifier {
 
   /// Para escuchar un cambio en el sonido: lo que dure hasta llegar al sostenido
   void probarSonido([double minimo = 0]) {
+    num total(Json o) => (o['env']['p'] as List).take(o['env']['sus'] + 1).fold(0, (t, p) => t + p[0]);
     final prendidos = [
       for (final o in proyecto['ch'][canal]['osc'])
         if (o['on']) o,
     ];
-    final tonal = prendidos.any((o) => o['sus'] > 0);
-    probar(canal, tonal ? max(minimo, (prendidos.map((o) => (o['attack'] + o['decay']) as num).reduce(max) + .15).clamp(.25, 1.5).toDouble()) : .12);
+    final tonal = prendidos.any((o) => o['env']['sus'] != null);
+    probar(
+      canal,
+      tonal
+          ? max(
+              minimo,
+              ([
+                        for (final o in prendidos)
+                          if (o['env']['sus'] != null) total(o),
+                      ].reduce(max) +
+                      .15)
+                  .clamp(.25, 3)
+                  .toDouble(),
+            )
+          : .12,
+    );
   }
 
   /// Tocar el nombre en el rack: el que ya estaba elegido queda solo; otra vez, suenan todos

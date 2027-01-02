@@ -1,7 +1,8 @@
 //! Una nota sonando, con sus tres osciladores.
 
 use super::ondas::{leer_bits, leer_ciclo, Tablas, MUESTRAS_POR_BIT};
-use crate::proyecto::{redondear, Canal, Destino, Forma, Lfo, Onda, Oscilador, MAX_VOCES};
+use crate::curva::Curva;
+use crate::proyecto::{redondear, Canal, Destino, Lfo, Modulacion, Onda, Oscilador, MAX_VOCES};
 
 /// La envolvente, el arpegio y el vibrato avanzan a 60 cuadros por segundo, como en las consolas
 const CUADROS: f64 = 60.;
@@ -75,6 +76,7 @@ struct Nota {
     /// Cuánto después del inicio se suelta
     suelta: f64,
     lfo: Lfo,
+    modulacion: Modulacion,
     /// Al ligar: de qué tono viene, cuánto después del inicio cambió y cuánto tarda en llegar
     viene: f64,
     cambio: f64,
@@ -97,20 +99,7 @@ impl Nota {
         if !l.encendido {
             return 0.;
         }
-        let x = s * l.velocidad;
-        let f = x.fract();
-        let v = match l.forma {
-            Forma::Senoidal => (f * std::f64::consts::TAU).sin(),
-            Forma::Triangular => 1. - 4. * ((f + 0.25).fract() - 0.5).abs(),
-            Forma::Cuadrada if f < 0.5 => 1.,
-            Forma::Cuadrada => -1.,
-            Forma::Sierra => 2. * f - 1.,
-            Forma::Azar => {
-                let mut h = (x as u32).wrapping_add(1).wrapping_mul(0x9e37_79b9);
-                h = (h ^ h >> 15).wrapping_mul(0x85eb_ca6b);
-                (h ^ h >> 13) as f64 / u32::MAX as f64 * 2. - 1.
-            }
-        };
+        let v = l.forma.en((s * l.velocidad).fract()) * 2. - 1.;
         v * if s < l.entrada { s / l.entrada } else { 1. }
     }
 }
@@ -125,7 +114,8 @@ impl Voz {
             fuerza: 0.,
             inicio: 0.,
             suelta: 0.,
-            lfo: Lfo { encendido: false, forma: Forma::Senoidal, destino: Destino::Tono, velocidad: 1., cantidad: 0., entrada: 0. },
+            lfo: Lfo { encendido: false, forma: Curva::VACIA, destino: Destino::Tono, velocidad: 1., cantidad: 0., entrada: 0. },
+            modulacion: Modulacion { encendida: false, curva: Curva::VACIA, tono: 0., volumen: 0., pulso: 0., apertura: 0., lfo: 0. },
             viene: 0.,
             cambio: 0.,
             deslizar: 0.,
@@ -139,7 +129,7 @@ impl Voz {
         let osc = p.sonido.osciladores.map(|o| {
             suena(&o).then(|| Osc {
                 o,
-                dura: dura(&o, p.suelta),
+                dura: o.envolvente.dura(p.suelta),
                 cuadro: 0,
                 hasta: 0,
                 onda: o.onda,
@@ -159,6 +149,7 @@ impl Voz {
                 inicio: p.inicio,
                 suelta: p.suelta,
                 lfo: p.sonido.lfo,
+                modulacion: p.sonido.modulacion,
                 viene: p.tono as f64,
                 cambio: 0.,
                 deslizar: 0.,
@@ -194,7 +185,7 @@ impl Voz {
             && self.canal == p.canal
             && self.en_grilla < p.en_grilla - 0.001
             && self.fin >= p.en_grilla - 0.001
-            && self.osc.iter().flatten().any(|o| o.o.sostenido > 0.)
+            && self.osc.iter().flatten().any(|o| o.o.envolvente.sostiene())
             && self.osc.iter().zip(&p.sonido.osciladores).all(|(a, b)| a.is_some() == suena(b))
     }
 
@@ -206,6 +197,7 @@ impl Voz {
             fuerza: p.fuerza,
             suelta: cambio + p.suelta,
             lfo: p.sonido.lfo,
+            modulacion: p.sonido.modulacion,
             viene: self.n.tono_en(cambio),
             cambio,
             deslizar: p.sonido.deslizar,
@@ -219,7 +211,7 @@ impl Voz {
                     o.fase = [0.; MAX_VOCES];
                 }
                 o.o = nuevo;
-                o.dura = dura(&nuevo, self.n.suelta);
+                o.dura = nuevo.envolvente.dura(self.n.suelta);
                 o.cargar(o.cuadro, &self.n, hz_muestreo);
             }
         }
@@ -231,7 +223,7 @@ impl Voz {
             self.n.suelta = ahora - self.n.inicio;
             self.fin = ahora - 1.;
             for o in self.osc.iter_mut().flatten() {
-                o.dura = dura(&o.o, self.n.suelta);
+                o.dura = o.o.envolvente.dura(self.n.suelta);
             }
         }
     }
@@ -304,34 +296,10 @@ fn es_ruido(o: Onda) -> bool {
 fn suena(o: &Oscilador) -> bool {
     o.encendido && o.volumen > 0.
 }
-fn dura(o: &Oscilador, suelta: f64) -> f64 {
-    if o.sostenido > 0. {
-        suelta + o.liberacion
-    } else {
-        o.ataque + o.caida
-    }
-}
-
-/// El LFO angosta los pulsos: de a uno, como las consolas
+/// Angosta los pulsos: de a uno, como las consolas
 fn angostar(o: Onda, cuanto: f64) -> Onda {
     const P: [Onda; 3] = [Onda::Cuadrada, Onda::Pulso25, Onda::Pulso12];
     P.iter().position(|x| *x == o).map_or(o, |i| P[(i + (cuanto * 3.).min(2.) as usize) % 3])
-}
-
-fn sostenida(o: &Oscilador, s: f64) -> f64 {
-    if s < o.ataque {
-        s / o.ataque
-    } else {
-        o.sostenido + (1. - o.sostenido) * (1. - (s - o.ataque) / o.caida).max(0.)
-    }
-}
-
-fn envolvente(o: &Oscilador, s: f64, suelta: f64) -> f64 {
-    if o.sostenido > 0. && s > suelta {
-        sostenida(o, suelta) * (1. - (s - suelta) / o.liberacion).max(0.)
-    } else {
-        sostenida(o, s)
-    }
 }
 
 impl Osc {
@@ -346,20 +314,32 @@ impl Osc {
         let arp = o.arpegio.semitonos();
         let vibrato = if s > 0.15 { o.vibrato * 0.6 * ((s - 0.15) * 38.).sin() } else { 0. };
         let mut p = n.tono_en(s) + o.semitonos + o.fino / 100. + arp[(cuadro / 2) % arp.len()] + o.barrido * (-s / 0.035).exp() + vibrato;
-        let (lfo, cantidad) = (n.lfo_en(s), n.lfo.cantidad);
+        let m = Some(&n.modulacion).filter(|m| m.encendida);
+        let curva = m.map_or(0., |m| m.curva.con_nota(s, n.suelta));
+        // Con cantidad 1 sigue a la curva y con -1 va al revés; en el medio, se nota menos
+        let sigue = |cuanto: f64| if cuanto < 0. { 1. + cuanto * curva } else { 1. - cuanto * (1. - curva) };
+        let (lfo, cantidad) = (n.lfo_en(s), n.lfo.cantidad * m.map_or(1., |m| sigue(m.lfo)));
         // Cuánto baja, de 0 a 1
         let baja = if n.lfo.encendido { cantidad * (1. - lfo) / 2. } else { 0. };
         let mut nivel = 1.;
-        self.onda = o.onda;
+        let mut pulso = 0.;
+        let mut apertura = o.apertura;
+        if let Some(m) = m {
+            p += m.tono * curva;
+            nivel = sigue(m.volumen);
+            pulso = if m.pulso < 0. { -m.pulso * (1. - curva) } else { m.pulso * curva };
+            apertura = (apertura + m.apertura * 100. * curva).clamp(0., 200.);
+        }
         match n.lfo.destino {
             // Hasta una octava, con más detalle al principio
             Destino::Tono => p += 12. * cantidad * cantidad * lfo,
-            Destino::Volumen => nivel -= baja,
-            Destino::Pulso => self.onda = angostar(o.onda, baja),
+            Destino::Volumen => nivel *= 1. - baja,
+            Destino::Pulso => pulso += baja,
         }
+        self.onda = angostar(o.onda, pulso);
         for (i, a) in self.avance.iter_mut().enumerate().take(o.voces) {
             // Repartidas de un extremo al otro
-            let p = if o.voces > 1 { p + o.apertura / 100. * (2. * i as f64 / (o.voces - 1) as f64 - 1.) } else { p };
+            let p = if o.voces > 1 { p + apertura / 100. * (2. * i as f64 / (o.voces - 1) as f64 - 1.) } else { p };
             *a = match o.onda {
                 Onda::Metal => (hz(p) * 24. * MUESTRAS_POR_BIT / hz_muestreo).min(64.),
                 Onda::Ruido => (11025. * 2f64.powf((p - 60.) / 12.) * MUESTRAS_POR_BIT / hz_muestreo).min(64.),
@@ -367,9 +347,10 @@ impl Osc {
             };
         }
         // En el ataque se toma el final del cuadro: si no, el primero sería mudo
-        let en = if s < o.ataque { o.ataque.min(s + 1. / CUADROS) } else { s };
+        let ataque = o.envolvente.ataque();
+        let en = if s < ataque { ataque.min(s + 1. / CUADROS) } else { s };
         // 4 bits: 15 niveles más el silencio
-        let nivel = redondear(envolvente(o, en, n.suelta) * n.fuerza * nivel * 15.) / 15. * 0.5 * o.volumen;
+        let nivel = redondear(o.envolvente.con_nota(en, n.suelta) * n.fuerza * nivel * 15.) / 15. * 0.5 * o.volumen;
         // Más voces, igual de fuerte
         self.nivel = (nivel / (o.voces as f64).sqrt()) as f32;
         self.cuadro = cuadro;

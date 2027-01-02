@@ -169,8 +169,12 @@ fn siempre_queda_un_oscilador_encendido() {
     o(&mut e, json!({"orden":"oscilador","canal":3,"osc":1,"campo":"on","valor":false}));
     assert!(e.proyecto().canales[3].osciladores[1].encendido);
     assert_eq!(o(&mut e, osc("wave", json!("nada"))).error, Some("valor"));
+    // La curva libre, y el ADSR de la web que la rehace
+    o(&mut e, osc("env", json!({"p": [[0, 0, 0], [0.1, 1, 0.5], [0.2, 0.3, 0], [0.1, 0.8, 0], [0.4, 0, 0]], "sus": 3})));
+    assert_eq!(e.proyecto().canales[3].osciladores[0].envolvente.puntos().len(), 5);
+    assert_eq!(o(&mut e, osc("env", json!([]))).error, Some("valor"));
     o(&mut e, osc("decay", json!(99)));
-    assert_eq!(e.proyecto().canales[3].osciladores[0].caida, 2.);
+    assert_eq!(e.proyecto().canales[3].osciladores[0].adsr()[1], 2.);
 }
 
 /// Miles de órdenes al azar, también absurdas: nunca se cae, y el proyecto siempre se puede guardar
@@ -200,7 +204,9 @@ fn aguanta_cualquier_orden() {
             };
             let (a, b, c) = (d(9), d(9), d(60));
             let (p, f) = (d(60) as i64 - 30, d(30) as i64 - 15);
-            let v = match d(24) {
+            let cs = json!([[0, d(3), 0], [d(5), d(2), d(3) as f64 - 1.], [d(2), 0.5, 0], [d(3), d(2), 9]]);
+            let curva = json!({"p": cs.as_array().unwrap()[..d(5) as usize], "sus": d(6)});
+            let v = match d(27) {
                 0 => json!({"orden":"paso","patron":a,"canal":b,"paso":c,"poner":d(2)==0}),
                 1 => json!({"orden":"mover","lugar":lugar,"claves":claves,"pasos":p,"filas":f}),
                 2 => json!({"orden":"copiar","lugar":lugar,"claves":claves}),
@@ -226,6 +232,14 @@ fn aguanta_cualquier_orden() {
                 20 => json!({"orden":"agregar_track"}),
                 21 => json!({"orden":"quitar_track"}),
                 22 => json!({"orden":"deshacer"}),
+                23 => {
+                    json!({"orden":"oscilador","canal":b,"osc":d(4),"campo":(["env","attack","sus","release"][d(4) as usize]),"valor":curva})
+                }
+                24 => json!({"orden":"sonido","canal":b,"campo":(["mod.env","lfo.shape"][d(2) as usize]),"valor":curva}),
+                25 => {
+                    let campo = ["eq.0.hz", "eq.1.q", "eq.2.db", "eq.9.hz", "eq.", "mod.pitch", "mod.lfo", "oscilador"][d(8) as usize];
+                    json!({"orden":"sonido","canal":b,"campo":campo,"valor":p * 100,"vivo":d(2)==0})
+                }
                 _ => json!({"orden":"subir_paso","patron":a,"canal":b,"paso":c,"cuanto":f}),
             };
             o(&mut e, v.clone());

@@ -1,6 +1,7 @@
 //! El LFO, las voces por oscilador, el ecualizador y el legato, escuchando lo que sale.
 
-use cartucho_nucleo::proyecto::{Canal, Destino, Forma, Onda};
+use cartucho_nucleo::curva::Curva;
+use cartucho_nucleo::proyecto::{Canal, Destino, Onda, Tipo};
 use cartucho_nucleo::{Motor, Proyecto, Que};
 use serde_json::json;
 use std::sync::Arc;
@@ -139,32 +140,32 @@ fn las_teclas_suenan_hasta_soltarlas() {
 
 #[test]
 fn el_lfo_mueve_el_tono_el_volumen_y_el_pulso() {
-    let con = |destino, forma| {
+    let con = |destino, forma: &str| {
         tocar(
             &proyecto(&[(0, 69, 16)], 0., |c| {
                 c.lfo.encendido = true;
-                (c.lfo.destino, c.lfo.forma, c.lfo.velocidad, c.lfo.cantidad) = (destino, forma, 2., 1.);
+                (c.lfo.destino, c.lfo.forma, c.lfo.velocidad, c.lfo.cantidad) = (destino, Curva::onda(forma).unwrap(), 2., 1.);
             }),
             1.5,
         )
     };
     // Cuadrada a 2 Hz: un cuarto de segundo arriba y otro abajo
-    let a = con(Destino::Tono, Forma::Cuadrada);
+    let a = con(Destino::Tono, "sq");
     cerca(tono(&a[en(0.05)..en(0.24)]), 880.);
     cerca(tono(&a[en(0.3)..en(0.49)]), 220.);
     cerca(tono(&a[en(0.55)..en(0.74)]), 880.);
-    let a = con(Destino::Volumen, Forma::Cuadrada);
+    let a = con(Destino::Volumen, "sq");
     assert!(nivel(&a[en(0.3)..en(0.49)]) < 1e-4 && nivel(&a[en(0.55)..en(0.74)]) > 0.01);
-    let a = con(Destino::Volumen, Forma::Senoidal);
+    let a = con(Destino::Volumen, "sin");
     assert!(nivel(&a[en(0.6)..en(0.65)]) > 3. * nivel(&a[en(0.85)..en(0.9)]));
     // El pulso se angosta: pasa menos tiempo arriba
-    let a = con(Destino::Pulso, Forma::Cuadrada);
+    let a = con(Destino::Pulso, "sq");
     let arriba = |a: &[f32]| {
         let medio = (a.iter().cloned().fold(f32::MIN, f32::max) + a.iter().cloned().fold(f32::MAX, f32::min)) / 2.;
         a.iter().filter(|x| **x > medio).count() as f64 / a.len() as f64
     };
     assert!((arriba(&a[en(0.1)..en(0.2)]) - 0.5).abs() < 0.03 && arriba(&a[en(0.35)..en(0.45)]) < 0.2);
-    for forma in [Forma::Triangular, Forma::Sierra, Forma::Azar] {
+    for forma in ["tri", "saw", "rnd"] {
         let a = con(Destino::Volumen, forma);
         assert!(a.iter().all(|x| x.is_finite()) && nivel(&a) > 0.005, "{forma:?}");
     }
@@ -198,8 +199,48 @@ fn mas_voces_suenan_mas_anchas_y_no_mas_fuertes() {
 
 #[test]
 fn el_ecualizador_es_de_cada_instrumento() {
-    let con = |bandas| nivel(&tocar(&proyecto(&[(0, 36, 16)], 0., |c| c.bandas = bandas), 1.));
-    let plano = con([0.; 3]);
-    assert!(con([-12., 0., 0.]) < plano * 0.6);
-    assert!(con([9., 0., 0.]) > plano * 1.5);
+    let con = |db| nivel(&tocar(&proyecto(&[(0, 36, 16)], 0., |c| c.bandas[0].db = db), 1.));
+    let plano = con(0.);
+    assert!(con(-12.) < plano * 0.6);
+    assert!(con(9.) > plano * 1.5);
+    let corte = tocar(
+        &proyecto(&[(0, 36, 16)], 0., |c| {
+            let b = &mut c.bandas[1];
+            (b.tipo, b.hz) = (Tipo::CorteGraves, 2000.);
+        }),
+        1.,
+    );
+    assert!(nivel(&corte) < plano * 0.3);
+}
+
+#[test]
+fn la_segunda_envolvente_mueve_varias_cosas_a_la_vez() {
+    let a = tocar(
+        &proyecto(&[(0, 57, 16)], 0., |c| {
+            let m = &mut c.modulacion;
+            // Un segundo arriba y el resto abajo
+            m.curva = Curva::nueva(&[(0., 1., 0.), (1., 1., 0.), (0., 0., 0.), (0.1, 0., 0.)], None);
+            (m.encendida, m.tono, m.volumen) = (true, 12., 0.5);
+        }),
+        1.9,
+    );
+    let (antes, despues) = (&a[en(0.1)..en(0.9)], &a[en(1.1)..en(1.8)]);
+    cerca(tono(antes), 440.);
+    cerca(tono(despues), 220.);
+    assert!((nivel(despues) / nivel(antes) - 0.5).abs() < 0.1, "{}", nivel(despues) / nivel(antes));
+}
+
+#[test]
+fn la_envolvente_puede_tener_cualquier_forma() {
+    // Dos golpes en una sola nota, y se sostiene en silencio
+    let a_ = tocar(
+        &proyecto(&[(0, 69, 16)], 0., |c| {
+            let l = [(0., 1., 0.), (0.2, 0., 0.), (0.2, 0., 0.), (0., 1., 0.), (0.2, 0., 0.), (0.1, 0., 0.)];
+            c.osciladores[0].poner_envolvente(Curva::nueva(&l, Some(4)));
+        }),
+        1.,
+    );
+    let n = |a, b| nivel(&a_[en(a)..en(b)]);
+    assert!(n(0.02, 0.08) > 0.02 && n(0.42, 0.48) > 0.02);
+    assert!(n(0.25, 0.38) < 1e-4 && n(0.7, 0.95) < 1e-4);
 }

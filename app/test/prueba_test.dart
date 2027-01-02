@@ -260,12 +260,11 @@ void main() {
     expect(e.proyecto['ch'][canal]['osc'][0]['wave'], isNot('saw'));
 
     // El punto del ataque se arrastra desde el gráfico
-    final grafico = find.bySemanticsLabel(RegExp('Gráfico ADSR'));
+    final grafico = t.getRect(find.bySemanticsLabel(RegExp('Envelope del oscilador')));
     final num ataque = e.proyecto['ch'][canal]['osc'][2]['attack'];
-    final ancho = t.getSize(grafico).width - 28;
-    await t.dragFrom(t.getTopLeft(grafico) + Offset(14 + ancho * .24 * sqrt(ataque), 16), Offset(ancho * .15, 0));
+    await t.dragFrom(grafico.topLeft + const Offset(14, 16), Offset((grafico.width - 28) * .6, 0));
     await t.pump();
-    expect(e.proyecto['ch'][canal]['osc'][2]['attack'], greaterThan(ataque + .2));
+    expect(e.proyecto['ch'][canal]['osc'][2]['attack'], greaterThan(ataque + .1));
 
     await t.tap(find.byTooltip('Duplicar instrumento'));
     await t.pump();
@@ -279,7 +278,7 @@ void main() {
   });
 
   testWidgets('LFO, ecualizador, voces, legato y pianito', (t) async {
-    final e = await abrirApp(t, const Size(400, 2000));
+    final e = await abrirApp(t, const Size(400, 2800));
     e.nuevo();
     e.canal = 4;
     await t.tap(find.byTooltip('Channel rack'));
@@ -294,9 +293,25 @@ void main() {
 
     await t.tap(find.bySemanticsLabel('LFO, apagado'));
     await t.pump();
-    await t.tap(find.byTooltip('LFO: Triangular'));
+    expect(c()['lfo']['on'], false);
+    await t.tap(find.byTooltip('LFO encendido'));
     await t.pump();
-    expect((c()['lfo']['on'], c()['lfo']['wave']), (true, 'tri'));
+    // La forma se dibuja: el pico de la senoidal, a la mitad de la altura
+    final forma = t.getRect(find.bySemanticsLabel(RegExp('Forma del LFO')));
+    double pasos(num v) => forma.left + 14 + (forma.width - 28) * v;
+    await t.dragFrom(Offset(pasos(.25), forma.top + 16), Offset(0, (forma.height - 32) / 2));
+    await t.pump();
+    expect(c()['lfo']['on'], true);
+    expect(c()['lfo']['shape']['p'][1][1], closeTo(.5, .06));
+    // Un toque agrega un punto, y la vuelta sigue midiendo lo mismo
+    await t.tapAt(Offset(pasos(.87), forma.top + 30));
+    await t.pump();
+    final puntos = c()['lfo']['shape']['p'] as List;
+    expect(puntos.length, 6);
+    expect(puntos.fold<num>(0, (s, p) => s + p[0]), closeTo(1, 1e-9));
+    await t.tap(find.byTooltip('Eliminar punto'));
+    await t.pump();
+    expect(c()['lfo']['shape']['p'].length, 5);
     await t.tap(find.text('Pulso'));
     await t.pump();
     expect(c()['lfo']['dest'], 'duty');
@@ -310,13 +325,33 @@ void main() {
     await t.pump();
     final curva = find.bySemanticsLabel(RegExp('Curva del ecualizador'));
     final caja = t.getRect(curva);
-    await t.dragFrom(caja.topLeft + Offset(caja.width * log(250 / 40) / log(400), caja.height / 2), Offset(0, -caja.height / 4));
+    double deHz(num f) => caja.left + 12 + (caja.width - 24) * log(f / 40) / log(400);
+    await t.dragFrom(Offset(deHz(250), caja.center.dy), Offset(deHz(500) - deHz(250), -caja.height / 4));
     await t.pump();
-    expect(c()['eq'][0], greaterThan(4));
-    expect(c()['eq'][1], 0);
+    expect(c()['eq'][0]['db'], greaterThan(4));
+    expect(c()['eq'][0]['hz'], closeTo(500, 30));
+    expect(c()['eq'][1]['db'], 0);
     await t.tap(find.byTooltip('Deshacer'));
     await t.pump();
-    expect(c()['eq'][0], 0, reason: 'un arrastre es un solo cambio');
+    expect((c()['eq'][0]['db'], c()['eq'][0]['hz']), (0, 250), reason: 'un arrastre es un solo cambio');
+    await t.tap(find.text('3'));
+    await t.pump();
+    await t.tap(find.byTooltip('Corte de agudos'));
+    await t.pump();
+    expect(c()['eq'][2]['type'], 'lp');
+    expect(find.text('Resonancia'), findsOneWidget);
+
+    // El segundo envelope mueve varias cosas a la vez
+    await t.tap(find.bySemanticsLabel('Envelope 2, apagado'));
+    await t.pump();
+    await t.tap(find.byTooltip('Envelope 2 encendido'));
+    await t.pump();
+    await t.drag(perilla('Volumen'), const Offset(50, 0));
+    await t.drag(perilla('Tono'), const Offset(-60, 0));
+    await t.pump();
+    expect(c()['mod']['on'], true);
+    expect(c()['mod']['vol'], greaterThan(0));
+    expect(c()['mod']['pitch'], lessThan(0));
 
     await t.tap(find.text('Legato'));
     await t.pump();
@@ -347,7 +382,7 @@ void main() {
     // Lo nuevo se guarda y vuelve a abrir
     final otro = motor();
     otro.orden('abrir', {'texto': e.m.texto});
-    expect(otro.proyecto['ch'][4]['lfo']['wave'], 'tri');
+    expect(otro.proyecto['ch'][4], c());
     expect(otro.proyecto['ch'][4]['legato'], true);
     expect(otro.proyecto['ch'][4]['osc'][0]['uni'], c()['osc'][0]['uni']);
     otro.cerrar();
