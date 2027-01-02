@@ -104,6 +104,21 @@ tocar 'content-desc="Volver"'
 mirar >/dev/null
 tocar 'content-desc="Configuración"'
 mirar; echo ---
+# La copia automática, en una carpeta que se elige con la pantalla de Android
+adb shell input swipe 500 1500 500 900 400
+sleep 2
+mirar >/dev/null
+tocar 'Copia automática'
+sleep 5
+mirar; echo ---
+tocar '(text|content-desc)="(USE THIS FOLDER|Use this folder)"'
+sleep 2
+mirar; echo ---
+tocar '(text|content-desc)="(ALLOW|Allow)"'
+sleep 6
+mirar; echo ---
+adb shell ls -l /sdcard/Documents
+adb shell cat "'/sdcard/Documents/Proyecto 1.json'" | head -c 300 | grep -q '"name"' || fallo 'no hizo la copia'
 # El retraso está más abajo: se baja hasta que la barra flotante no lo tape
 for _ in 1 2 3; do adb shell input swipe 500 1500 500 500 400; done
 sleep 2

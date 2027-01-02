@@ -110,6 +110,7 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) return;
     e.guardarYa();
+    e.copia.ya();
     e.soltarTodas();
     _tocadas.clear();
     if (s == AppLifecycleState.paused) e.parar();

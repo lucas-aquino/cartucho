@@ -45,6 +45,14 @@ class _AjustesState extends State<Ajustes> {
     e.decir('Proyecto abierto');
   }
 
+  Future<void> _copia(Future<void> Function() que) async {
+    try {
+      await que();
+    } catch (_) {
+      if (mounted) e.decir('No se pudo abrir esa carpeta.');
+    }
+  }
+
   Future<void> _medir() async {
     final m = e.m;
     m.preparar();
@@ -138,6 +146,31 @@ class _AjustesState extends State<Ajustes> {
             ),
           ],
         ),
+        ListenableBuilder(
+          listenable: e.copia,
+          builder: (_, _) => Seccion(
+            children: [
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  value: e.copia.activa,
+                  onChanged: (v) => _copia(() => e.copia.encender(v)),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Copia automática', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                  subtitle: Text(
+                    e.copia.fallo ? 'No se pudo copiar. Prueba con otra carpeta.' : 'Guarda tus proyectos también en una carpeta tuya.',
+                    style: TextStyle(color: e.copia.fallo ? Tono.dorado : Tono.suave, fontSize: 14),
+                  ),
+                ),
+              ),
+              if (e.copia.activa)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Renglon(icono: Icono.cargar, texto: e.copia.carpeta ?? '', detalle: 'Cambiar', alTocar: () => _copia(e.copia.elegir)),
+                ),
+            ],
+          ),
+        ),
         Seccion(
           titulo: 'Retraso del sonido',
           children: [
@@ -219,8 +252,9 @@ class _AjustesState extends State<Ajustes> {
 const _ayuda = [
   (
     'Proyectos',
-    'los cambios se guardan solos, dentro de la app. Si la desinstalas se pueden perder: para tener una copia o llevarlos a otro equipo, '
-        'exporta en formato Proyecto y cárgalo desde Inicio.',
+    'los cambios se guardan solos, dentro de la app. Si la desinstalas se pueden perder: enciende la copia automática '
+        'en Configuración. Guarda un archivo por proyecto en la carpeta que elijas, y no borra ninguno. Se abren con Cargar proyecto, '
+        'también en otro equipo.',
   ),
   ('Loop', 'repite el instrumento elegido hasta completar el patrón. Se repite 1 beat, 2 beats o compases enteros, según dónde esté su última nota.'),
   ('Rack', 'toca un instrumento para elegirlo, y otra vez para escucharlo solo. Con el mouse, el botón derecho borra un paso.'),

@@ -4,11 +4,13 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'almacen.dart';
+import 'copia.dart';
 import 'motor.dart';
 
 /// Lo que comparten las pantallas: el motor, el proyecto abierto, lo que suena y el guardado solo.
 class Estudio extends ChangeNotifier {
   Estudio(this.m, this.almacen) {
+    copia;
     final String? id = almacen.ajuste('abierto');
     if (id == null || !abrir(id)) demo(0);
   }
@@ -17,6 +19,7 @@ class Estudio extends ChangeNotifier {
 
   final Motor m;
   final Almacen almacen;
+  late final copia = Copia(almacen, alFallar: (t) => _cerrado ? null : decir(t));
 
   /// El proyecto de la lista que está abierto. Una demo sin tocar no tiene: entra en la lista con el primer cambio
   String? abierto;
@@ -409,7 +412,9 @@ class Estudio extends ChangeNotifier {
   @override
   void dispose() {
     guardarYa();
+    copia.ya();
     _cerrado = true;
+    copia.dispose();
     m.cerrar();
     aviso.dispose();
     teclas.dispose();

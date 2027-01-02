@@ -92,6 +92,53 @@ void main() {
     e.dispose();
   });
 
+  test('la copia automática sigue los cambios y no pisa ni borra archivos', () async {
+    final afuera = Directory('${carpeta.path}/afuera')..createSync();
+    List<String> hay() => [for (final f in afuera.listSync()) f.uri.pathSegments.last]..sort();
+    String leer(String n) => File('${afuera.path}/$n').readAsStringSync();
+    File('${afuera.path}/Otro.json').writeAsStringSync('ajeno');
+    var e = estudio();
+    e.nuevo();
+    e.guardarComo('Otro');
+    await e.copia.usar(afuera.path, 'afuera');
+    expect(hay(), ['Otro (1).json', 'Otro.json', 'Proyecto 1.json']);
+    expect(leer('Otro.json'), 'ajeno');
+
+    // Un cambio va al mismo archivo; con otro nombre, a uno nuevo
+    e.editar('bpm', {'valor': 99});
+    e.guardarYa();
+    await e.copia.ya();
+    expect(jsonDecode(leer('Otro (1).json'))['bpm'], 99);
+    e.editar('nombrar', {'nombre': 'Jefe: 2/3'});
+    e.guardarYa();
+    await e.copia.ya();
+    expect(hay(), ['Jefe- 2-3.json', 'Otro (1).json', 'Otro.json', 'Proyecto 1.json']);
+    e.eliminar(e.abierto!);
+    await e.copia.ya();
+    expect(hay().length, 4, reason: 'eliminar en la app no borra la copia');
+
+    // Sin la carpeta avisa, y al volver copia lo que faltaba, también si se cerró la app
+    afuera.renameSync('${carpeta.path}/lejos');
+    e.editar('bpm', {'valor': 77});
+    e.guardarYa();
+    await e.copia.ya();
+    expect(e.copia.fallo, true);
+    expect(e.aviso.value, contains('No se pudo hacer la copia'));
+    e.dispose();
+    Directory('${carpeta.path}/lejos').renameSync(afuera.path);
+    e = estudio();
+    await e.copia.ya();
+    expect(jsonDecode(leer('Proyecto 1.json'))['bpm'], 77);
+    expect(e.importar(leer('Proyecto 1.json'), 'x'), true);
+
+    await e.copia.encender(false);
+    final antes = hay();
+    e.nuevo();
+    await e.copia.ya();
+    expect(hay(), antes);
+    e.dispose();
+  });
+
   test('importa lo que exporta, y rechaza lo que no es un proyecto', () {
     final e = estudio();
     e.demo(2);
@@ -746,6 +793,16 @@ void main() {
     await t.pumpAndSettle();
     expect(Tono.fondo, Paleta.granate.fondo);
     expect(find.text('Lu').evaluate().length + find.text(' Lu ').evaluate().length, 1);
+    // El trabajo con archivos necesita tiempo de verdad
+    final afuera = Directory('${carpeta.path}/Mis copias')..createSync();
+    await t.runAsync(() => e.copia.usar(afuera.path, 'Mis copias'));
+    await t.pumpAndSettle();
+    expect(find.text('Mis copias'), findsOneWidget);
+    expect(afuera.listSync().length, 1);
+    await t.tap(find.text('Copia automática'));
+    await t.pumpAndSettle();
+    expect(e.copia.activa, false);
+    expect(find.text('Mis copias'), findsNothing);
     await t.tap(find.text('Abrir desde texto'));
     await t.pumpAndSettle();
     final otro = motor()..orden('demo', {'cual': 1});

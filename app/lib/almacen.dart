@@ -14,6 +14,9 @@ class Almacen {
   }
 
   final Directory carpeta;
+
+  /// Se guardó un proyecto
+  void Function()? alGuardar;
   final _fichas = <String, Ficha>{};
   Map<String, dynamic> _ajustes = {};
 
@@ -37,6 +40,7 @@ class Almacen {
     _escribir(_archivo(id), texto);
     _fichas[id] = (id: id, nombre: nombre, cuando: DateTime.now());
     _guardarLista();
+    alGuardar?.call();
   }
 
   void borrar(String id) {

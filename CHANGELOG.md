@@ -4,6 +4,7 @@
 
 - App para Android y Windows, en Flutter, con el mismo motor: inicio con los proyectos guardados, channel rack, mixer, editor de instrumento, metrónomo, piano roll, canción, exportación a MP3, WAV o proyecto, visualizador de audio, tema negro o granate, configuración e icono.
 - En la app, exportar y la configuración están en Inicio, y la barra de abajo queda con cuatro pantallas.
+- Copia automática en la app: guarda cada proyecto también en una carpeta del equipo, a elección.
 - Envelopes que se dibujan, en la app: delay, attack, hold, decay, sustain y release, con cada tramo curvado a gusto. Hay uno por oscilador y otro por instrumento, que mueve a la vez el tono, el volumen, el pulso, la apertura y el LFO de los osciladores que se elijan.
 - Un LFO por instrumento (tono, volumen o ancho de pulso), con la forma que se le dibuje en media onda, para los osciladores que se elijan.
 - Una onda nueva, la sinusoidal, y perillas redondas en el instrumento.
