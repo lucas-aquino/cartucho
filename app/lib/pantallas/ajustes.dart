@@ -230,6 +230,21 @@ const _ayuda = [
     'elige un patrón por su color y tócalo en un track: cae justo en ese beat. M silencia el track y S lo deja solo. Al alargar un bloque, '
         'el patrón se repite.',
   ),
-  ('ADSR', 'arrastra los puntos. Con sostenido en 0 suena un golpe, sin liberación.'),
+  ('Voces', 'suma copias del oscilador apenas desafinadas, para un sonido más ancho. Apertura es cuánto se desafinan.'),
+  (
+    'LFO',
+    'un movimiento que se repite, con la forma que le dibujes: haces media onda y la otra mitad sale igual, dada vuelta. Un toque '
+        'agrega un punto. Mueve el tono, el volumen o el ancho del pulso. Entrada es cuánto tarda en aparecer.',
+  ),
+  (
+    'EQ',
+    'arrastra cada banda a lo ancho para elegir la frecuencia y a lo alto para subirla o bajarla. En los cortes, lo alto es la resonancia. Cada oscilador tiene el suyo, y la pestaña EQ es para todo el instrumento.',
+  ),
+  ('Legato', 'las notas pegadas se unen sin volver a atacar. Deslizar es cuánto tarda en llegar de una nota a la otra.'),
+  (
+    'Envelope',
+    'arrastra los puntos o usa las perillas, y mueve los círculos del medio para curvar cada tramo. Con Sustain en 0 suena un golpe. El de la '
+        'pestaña ENV mueve varias cosas a la vez en los osciladores que elijas; en negativo van al revés.',
+  ),
   ('Teclado', 'espacio toca o para; Z a M y Q a U tocan el instrumento elegido.'),
 ];

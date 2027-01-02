@@ -107,6 +107,8 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) return;
     e.guardarYa();
+    e.soltarTodas();
+    _tocadas.clear();
     if (s == AppLifecycleState.paused) e.parar();
   }
 
@@ -117,7 +119,15 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
   /// Las dos filas de letras son dos octavas, como en la web
   static const _piano = ['zsxdcvgbhnjm', 'q2w3er5t6y7u'];
 
+  /// Qué nota suena con cada tecla apretada
+  final _tocadas = <LogicalKeyboardKey, int>{};
+
   bool _teclado(KeyEvent t) {
+    if (t is KeyUpEvent) {
+      final tono = _tocadas.remove(t.logicalKey);
+      if (tono != null) e.soltar(tono);
+      return false;
+    }
     final h = HardwareKeyboard.instance, foco = FocusManager.instance.primaryFocus;
     if (t is! KeyDownEvent || _ahora == Pantalla.inicio || h.isControlPressed || h.isMetaPressed || h.isAltPressed) return false;
     if (foco?.context?.findAncestorStateOfType<EditableTextState>() != null) return false;
@@ -132,7 +142,9 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
     for (final (octava, fila) in _piano.indexed) {
       final i = fila.indexOf(letra);
       if (i >= 0) {
-        e.tecla(octava * 12 + i);
+        final tono = e.octava + octava * 12 + i;
+        _tocadas[t.logicalKey] = tono;
+        e.apretar(tono);
         return true;
       }
     }

@@ -253,6 +253,26 @@ pub unsafe extern "C" fn cartucho_probar(c: *mut Cartucho, canal: usize, tono: u
     (*c).salida().map(|s| s.probar(canal, tono, fuerza, largo)).is_some() as u32
 }
 
+/// Aprieta una tecla: suena hasta `cartucho_tecla_suelta`. Devuelve 0 si no hay salida de audio.
+///
+/// # Safety
+/// `c` tiene que venir de `cartucho_nuevo`.
+#[no_mangle]
+pub unsafe extern "C" fn cartucho_tecla(c: *mut Cartucho, canal: usize, tono: u8, fuerza: f64) -> u32 {
+    (*c).salida().map(|s| s.apretar(canal, tono, fuerza)).is_some() as u32
+}
+
+/// Levanta la tecla de ese tono.
+///
+/// # Safety
+/// `c` tiene que venir de `cartucho_nuevo`.
+#[no_mangle]
+pub unsafe extern "C" fn cartucho_tecla_suelta(c: *const Cartucho, tono: u8) {
+    if let Some(s) = &(*c).salida {
+        s.soltar(tono);
+    }
+}
+
 /// Cómo va el sonido
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]

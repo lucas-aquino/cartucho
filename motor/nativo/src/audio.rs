@@ -27,6 +27,8 @@ pub enum Aviso {
     Seguir(Que),
     Parar,
     Metronomo(bool),
+    Apretar { canal: usize, tono: u8, fuerza: f64 },
+    Soltar(u8),
     Probar { canal: usize, tono: u8, fuerza: f64, largo: f64, cuando: Instant },
 }
 
@@ -114,6 +116,12 @@ impl Salida {
     pub fn probar(&self, canal: usize, tono: u8, fuerza: f64, largo: f64) {
         self.avisar(Aviso::Probar { canal, tono, fuerza, largo, cuando: Instant::now() });
     }
+    pub fn apretar(&self, canal: usize, tono: u8, fuerza: f64) {
+        self.avisar(Aviso::Apretar { canal, tono, fuerza });
+    }
+    pub fn soltar(&self, tono: u8) {
+        self.avisar(Aviso::Soltar(tono));
+    }
     pub fn perdida(&self) -> bool {
         self.compartido.perdida.load(Relaxed)
     }
@@ -154,6 +162,8 @@ impl Hilo {
                 Aviso::Seguir(que) => self.motor.seguir(que, None),
                 Aviso::Parar => self.motor.parar(),
                 Aviso::Metronomo(si) => self.motor.metronomo(si),
+                Aviso::Apretar { canal, tono, fuerza } => self.motor.apretar(canal, tono, fuerza),
+                Aviso::Soltar(tono) => self.motor.soltar(tono),
                 Aviso::Probar { canal, tono, fuerza, largo, cuando } => {
                     self.motor.probar(canal, tono, fuerza, largo);
                     self.c.retraso.store(cuando.elapsed().as_micros() as u32 + falta, Relaxed);

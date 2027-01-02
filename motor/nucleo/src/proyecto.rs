@@ -1,6 +1,7 @@
 //! Datos de un proyecto. El formato es el mismo JSON que guarda la versión web, y leerlo
 //! corrige lo que venga mal en lugar de fallar: acepta archivos de versiones anteriores.
 
+use crate::curva::{Curva, Envolvente};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
@@ -24,10 +25,11 @@ pub enum Onda {
     Sierra,
     Ruido,
     Metal,
+    Senoidal,
 }
 
 impl Onda {
-    const CLAVES: [(&'static str, Onda); 7] = [
+    const CLAVES: [(&'static str, Onda); 8] = [
         ("p12", Onda::Pulso12),
         ("p25", Onda::Pulso25),
         ("p50", Onda::Cuadrada),
@@ -35,6 +37,7 @@ impl Onda {
         ("saw", Onda::Sierra),
         ("noise", Onda::Ruido),
         ("metal", Onda::Metal),
+        ("sine", Onda::Senoidal),
     ];
     pub fn de(s: &str) -> Option<Onda> {
         Self::CLAVES.iter().find(|x| x.0 == s).map(|x| x.1)
@@ -75,6 +78,134 @@ impl Arpegio {
     }
 }
 
+/// Para sumar voces a un oscilador
+pub const MAX_VOCES: usize = 8;
+
+/// Qué mueve el LFO
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Destino {
+    Tono,
+    Volumen,
+    /// El ancho de las ondas de pulso; las demás siguen igual
+    Pulso,
+}
+
+impl Destino {
+    const CLAVES: [(&'static str, Destino); 3] = [("pitch", Destino::Tono), ("vol", Destino::Volumen), ("duty", Destino::Pulso)];
+    pub fn de(s: &str) -> Option<Destino> {
+        Self::CLAVES.iter().find(|x| x.0 == s).map(|x| x.1)
+    }
+    pub fn clave(self) -> &'static str {
+        Self::CLAVES.iter().find(|x| x.1 == self).unwrap().0
+    }
+}
+
+/// Un movimiento lento que se repite, para todo el instrumento. Arranca con cada nota.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Lfo {
+    pub encendido: bool,
+    /// La primera mitad de la vuelta: 0 no mueve nada
+    pub forma: Curva,
+    /// A cuáles mueve
+    pub osciladores: [bool; 3],
+    pub destino: Destino,
+    /// Vueltas por segundo
+    pub velocidad: f64,
+    pub cantidad: f64,
+    /// Segundos que tarda en llegar a toda su cantidad
+    pub entrada: f64,
+}
+
+impl Default for Lfo {
+    fn default() -> Lfo {
+        Lfo {
+            encendido: false,
+            forma: Curva::media("sin").unwrap(),
+            osciladores: [true; 3],
+            destino: Destino::Tono,
+            velocidad: 5.,
+            cantidad: 0.2,
+            entrada: 0.,
+        }
+    }
+}
+
+/// La segunda envolvente, para todo el instrumento: mueve varias cosas a la vez. En las cantidades,
+/// negativo es al revés.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Modulacion {
+    pub encendida: bool,
+    pub envolvente: Envolvente,
+    /// A cuáles mueve
+    pub osciladores: [bool; 3],
+    /// Semitonos
+    pub tono: f64,
+    /// De -1 a 1, igual que las que siguen. El volumen y el LFO quedan enteros con la curva arriba
+    pub volumen: f64,
+    pub pulso: f64,
+    /// 1 son 100 centésimas de semitono
+    pub apertura: f64,
+    pub lfo: f64,
+}
+
+impl Default for Modulacion {
+    fn default() -> Modulacion {
+        let envolvente = Envolvente { caida: 0.2, sostenido: 0., combas: [0., 0.3, 0.], ..Envolvente::VACIA };
+        Modulacion { encendida: false, envolvente, osciladores: [true; 3], tono: 12., volumen: 0., pulso: 0., apertura: 0., lfo: 0. }
+    }
+}
+pub const MAX_TONO: f64 = 36.;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Tipo {
+    /// Saca todo lo que está por debajo
+    CorteGraves,
+    Graves,
+    Campana,
+    Agudos,
+    CorteAgudos,
+    /// Saca solo esa frecuencia
+    Muesca,
+}
+
+impl Tipo {
+    const CLAVES: [(&'static str, Tipo); 6] = [
+        ("hp", Tipo::CorteGraves),
+        ("ls", Tipo::Graves),
+        ("bell", Tipo::Campana),
+        ("hs", Tipo::Agudos),
+        ("lp", Tipo::CorteAgudos),
+        ("notch", Tipo::Muesca),
+    ];
+    pub fn de(s: &str) -> Option<Tipo> {
+        Self::CLAVES.iter().find(|x| x.0 == s).map(|x| x.1)
+    }
+    pub fn clave(self) -> &'static str {
+        Self::CLAVES.iter().find(|x| x.1 == self).unwrap().0
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Banda {
+    pub tipo: Tipo,
+    pub hz: f64,
+    /// Solo para graves, campana y agudos: los cortes no lo usan
+    pub db: f64,
+    /// Más alto, más angosta. En los cortes es la resonancia
+    pub q: f64,
+}
+
+pub type Bandas = [Banda; 3];
+pub const MAX_DB: f64 = 12.;
+pub const HZ_BANDA: (f64, f64) = (40., 16000.);
+pub const Q_BANDA: (f64, f64) = (0.25, 8.);
+/// Sin tocar el sonido
+pub const BANDAS: Bandas = [
+    Banda { tipo: Tipo::Graves, hz: 250., db: 0., q: 0.7 },
+    Banda { tipo: Tipo::Campana, hz: 1000., db: 0., q: 0.7 },
+    Banda { tipo: Tipo::Agudos, hz: 4000., db: 0., q: 0.7 },
+];
+
 /// Los tiempos van en segundos y los tonos en semitonos (`fino`, en centésimas de semitono).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Oscilador {
@@ -83,20 +214,30 @@ pub struct Oscilador {
     pub volumen: f64,
     pub semitonos: f64,
     pub fino: f64,
-    pub ataque: f64,
-    pub caida: f64,
-    /// Con sostenido 0 el sonido es un golpe: ataque y caída completos, dure lo que dure la nota
-    pub sostenido: f64,
-    pub liberacion: f64,
+    /// Cómo cambia el volumen durante la nota
+    pub envolvente: Envolvente,
+    /// Su ecualizador. Después viene el de todo el instrumento
+    pub bandas: Bandas,
     pub barrido: f64,
     pub vibrato: f64,
     pub arpegio: Arpegio,
+    /// De 1 a `MAX_VOCES`
+    pub voces: usize,
+    /// Cuánto se abren las voces hacia cada lado, en centésimas de semitono
+    pub apertura: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Canal {
     pub nombre: String,
     pub osciladores: [Oscilador; 3],
+    pub lfo: Lfo,
+    pub modulacion: Modulacion,
+    pub bandas: Bandas,
+    /// Las notas pegadas se ligan: la segunda sigue a la primera sin volver a atacar
+    pub legato: bool,
+    /// Segundos que tarda en llegar de un tono al otro al ligar
+    pub deslizar: f64,
     pub base: u8,
     pub paneo: f64,
     pub volumen: f64,
@@ -213,10 +354,10 @@ fn ordenar(mut z: Vec<Nota>) -> Vec<Nota> {
 
 static NADA: Value = Value::Null;
 
-fn campo<'a>(o: &'a Value, k: &str) -> &'a Value {
+pub(crate) fn campo<'a>(o: &'a Value, k: &str) -> &'a Value {
     o.get(k).unwrap_or(&NADA)
 }
-fn numero(v: &Value, min: f64, max: f64, si_falta: f64) -> f64 {
+pub(crate) fn numero(v: &Value, min: f64, max: f64, si_falta: f64) -> f64 {
     match v.as_f64() {
         Some(x) if x.is_finite() => x.clamp(min, max),
         _ => si_falta,
@@ -270,25 +411,94 @@ fn leer_osciladores(c: &Value) -> [Oscilador; 3] {
         let x = a.get(i).unwrap_or(&NADA);
         let o = |k: &str| if campo(x, k).is_null() { campo(c, k) } else { campo(x, k) };
         let n = |k: &str, min, max, d| numero(o(k), min, max, d);
+        let envolvente = leer_envolvente(o, false);
         Oscilador {
             encendido: si(campo(x, "on")),
             onda: campo(x, "wave").as_str().and_then(Onda::de).unwrap_or(if i == 2 { Onda::Triangular } else { Onda::Cuadrada }),
             volumen: numero(campo(x, "vol"), 0., 1., 0.6),
             semitonos: redondear(numero(campo(x, "semi"), -24., 24., 0.)),
             fino: redondear(numero(campo(x, "fine"), -50., 50., 0.)),
-            ataque: n("attack", 0., 1., 0.),
-            caida: n("decay", 0.03, 2., 0.3),
-            sostenido: n("sus", 0., 1., 0.5),
-            liberacion: n("release", 0.01, 2., 0.05),
+            envolvente,
+            bandas: leer_bandas(campo(x, "eq")),
             barrido: n("slide", -36., 36., 0.),
             vibrato: n("vib", 0., 1., 0.),
             arpegio: o("arp").as_str().and_then(Arpegio::de).unwrap_or(Arpegio::Ninguno),
+            voces: redondear(numero(campo(x, "uni"), 1., MAX_VOCES as f64, 1.)) as usize,
+            apertura: redondear(numero(campo(x, "det"), 0., 100., 12.)),
         }
     });
     if !l.iter().any(|x| x.encendido) {
         l[0].encendido = true;
     }
     l
+}
+
+fn leer_envolvente<'a>(leer: impl Fn(&str) -> &'a Value, larga: bool) -> Envolvente {
+    let mut e = Envolvente::VACIA;
+    for k in Envolvente::CAMPOS {
+        if let Some(v) = leer(k).as_f64().filter(|v| v.is_finite()) {
+            e.poner(k, v, larga);
+        }
+    }
+    e
+}
+fn leer_cuales(x: &Value) -> [bool; 3] {
+    std::array::from_fn(|i| lista(x).get(i).is_none_or(si))
+}
+
+fn leer_lfo(x: &Value) -> Lfo {
+    let d = Lfo::default();
+    Lfo {
+        encendido: si(campo(x, "on")),
+        // "shape" y "wave" son de las primeras versiones de prueba
+        forma: Curva::media_de_valor(campo(x, "half"))
+            .or_else(|| Curva::media_de_entera(campo(x, "shape")))
+            .or_else(|| campo(x, "wave").as_str().and_then(Curva::media))
+            .unwrap_or(d.forma),
+        osciladores: leer_cuales(campo(x, "osc")),
+        destino: campo(x, "dest").as_str().and_then(Destino::de).unwrap_or(d.destino),
+        velocidad: numero(campo(x, "rate"), 0.1, 20., d.velocidad),
+        cantidad: numero(campo(x, "depth"), 0., 1., d.cantidad),
+        entrada: numero(campo(x, "delay"), 0., 2., d.entrada),
+    }
+}
+
+fn leer_modulacion(x: &Value) -> Modulacion {
+    let d = Modulacion::default();
+    let n = |k: &str, max: f64, si_falta| numero(campo(x, k), -max, max, si_falta);
+    Modulacion {
+        encendida: si(campo(x, "on")),
+        envolvente: if campo(x, "attack").is_null() {
+            Envolvente::de_puntos(campo(x, "env"), true).unwrap_or(d.envolvente)
+        } else {
+            leer_envolvente(|k| campo(x, k), true)
+        },
+        osciladores: leer_cuales(campo(x, "osc")),
+        tono: n("pitch", MAX_TONO, d.tono),
+        volumen: n("vol", 1., 0.),
+        pulso: n("duty", 1., 0.),
+        apertura: n("det", 1., 0.),
+        lfo: n("lfo", 1., 0.),
+    }
+}
+
+fn escribir_bandas(l: &Bandas) -> Value {
+    let n = numero_json;
+    l.iter().map(|b| json!({"type": b.tipo.clave(), "hz": n(b.hz), "db": n(b.db), "q": n(b.q)})).collect()
+}
+fn leer_bandas(x: &Value) -> Bandas {
+    std::array::from_fn(|i| {
+        let (d, x) = (BANDAS[i], lista(x).get(i).unwrap_or(&NADA));
+        if x.is_number() {
+            return Banda { db: numero(x, -MAX_DB, MAX_DB, 0.), ..d };
+        }
+        Banda {
+            tipo: campo(x, "type").as_str().and_then(Tipo::de).unwrap_or(d.tipo),
+            hz: numero(campo(x, "hz"), HZ_BANDA.0, HZ_BANDA.1, d.hz),
+            db: numero(campo(x, "db"), -MAX_DB, MAX_DB, 0.),
+            q: numero(campo(x, "q"), Q_BANDA.0, Q_BANDA.1, d.q),
+        }
+    })
 }
 
 fn leer_notas(a: &[Value], largo: usize, version: f64) -> Vec<Nota> {
@@ -339,6 +549,11 @@ impl Proyecto {
             .map(|c| Canal {
                 nombre: Some(texto(campo(c, "name"), 14)).filter(|s| !s.is_empty()).unwrap_or("Canal".into()),
                 osciladores: leer_osciladores(c),
+                lfo: leer_lfo(campo(c, "lfo")),
+                modulacion: leer_modulacion(campo(c, "mod")),
+                bandas: leer_bandas(campo(c, "eq")),
+                legato: si(campo(c, "legato")),
+                deslizar: numero(campo(c, "glide"), 0., 1., 0.),
                 base: redondear(numero(campo(c, "base"), NOTA_MIN, NOTA_MAX, 60.)) as u8,
                 paneo: numero(campo(c, "pan"), -1., 1., 0.),
                 volumen: numero(campo(c, "vol"), 0., 1., 0.6),
@@ -462,7 +677,7 @@ impl Proyecto {
 }
 
 /// Los enteros van sin decimales, como los escribe la versión web
-fn numero_json(x: f64) -> Value {
+pub(crate) fn numero_json(x: f64) -> Value {
     if x.fract() == 0. {
         json!(x as i64)
     } else {
@@ -473,16 +688,26 @@ fn numero_json(x: f64) -> Value {
 impl Canal {
     fn a_valor(&self) -> Value {
         let n = numero_json;
+        let junta = |v: &mut Value, e: Envolvente| v.as_object_mut().unwrap().extend(e.a_valores().map(|(k, x)| (k.into(), x)));
         let osc: Vec<Value> = self
             .osciladores
             .iter()
             .map(|o| {
-                json!({"on": o.encendido, "wave": o.onda.clave(), "vol": n(o.volumen), "semi": n(o.semitonos), "fine": n(o.fino),
-                    "attack": n(o.ataque), "decay": n(o.caida), "sus": n(o.sostenido), "release": n(o.liberacion),
-                    "slide": n(o.barrido), "vib": n(o.vibrato), "arp": o.arpegio.clave()})
+                let mut v = json!({"on": o.encendido, "wave": o.onda.clave(), "vol": n(o.volumen), "semi": n(o.semitonos), "fine": n(o.fino),
+                    "slide": n(o.barrido), "vib": n(o.vibrato), "arp": o.arpegio.clave(),
+                    "uni": o.voces, "det": n(o.apertura)});
+                junta(&mut v, o.envolvente);
+                v["eq"] = escribir_bandas(&o.bandas);
+                v
             })
             .collect();
-        json!({"name": self.nombre, "osc": osc, "base": self.base, "pan": n(self.paneo), "vol": n(self.volumen), "mute": self.silencio, "solo": self.solo})
+        let l = &self.lfo;
+        let lfo = json!({"on": l.encendido, "half": l.forma.a_valor(), "osc": l.osciladores, "dest": l.destino.clave(), "rate": n(l.velocidad), "depth": n(l.cantidad), "delay": n(l.entrada)});
+        let m = &self.modulacion;
+        let mut modulacion = json!({"on": m.encendida, "osc": m.osciladores, "pitch": n(m.tono), "vol": n(m.volumen), "duty": n(m.pulso), "det": n(m.apertura), "lfo": n(m.lfo)});
+        junta(&mut modulacion, m.envolvente);
+        json!({"lfo": lfo, "mod": modulacion, "eq": escribir_bandas(&self.bandas), "legato": self.legato, "glide": n(self.deslizar),
+            "name": self.nombre, "osc": osc, "base": self.base, "pan": n(self.paneo), "vol": n(self.volumen), "mute": self.silencio, "solo": self.solo})
     }
 }
 

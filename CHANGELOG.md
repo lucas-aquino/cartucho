@@ -4,6 +4,13 @@
 
 - App para Android y Windows, en Flutter, con el mismo motor: inicio con los proyectos guardados, channel rack, mixer, editor de instrumento, metrónomo, piano roll, canción, exportación a MP3, WAV o proyecto, visualizador de audio, tema negro o granate, configuración e icono.
 
+- Envelopes que se dibujan, en la app: delay, attack, hold, decay, sustain y release, con cada tramo curvado a gusto. Hay uno por oscilador y otro por instrumento, que mueve a la vez el tono, el volumen, el pulso, la apertura y el LFO de los osciladores que se elijan.
+- Un LFO por instrumento (tono, volumen o ancho de pulso), con la forma que se le dibuje en media onda, para los osciladores que se elijan.
+- Una onda nueva, la sinusoidal, y perillas redondas en el instrumento.
+- Ecualizador de 3 bandas, uno por oscilador y otro para todo el instrumento: cada banda con su frecuencia, su ganancia, su ancho y su tipo (cortes, graves, campana, agudos y muesca).
+- Legato con deslizamiento y hasta 8 voces por oscilador. Los proyectos de antes suenan igual.
+- Un pianito de una octava debajo del instrumento, para probarlo; también con varios dedos y con el teclado de la computadora.
+
 ## v0.1.0 (28 de diciembre de 2026)
 
 - Motor nuevo, hecho en Rust. Se encarga del sonido, las reglas de edición, el deshacer y la exportación a WAV, y reemplaza al anterior.

@@ -4,7 +4,7 @@
 
 use crate::proyecto::{Proyecto, MAX_CANALES};
 use crate::secuenciador::{largo, recorrer, Que};
-use crate::sonido::{Mezcla, Pedido, BLOQUE};
+use crate::sonido::{Mezcla, Origen, Pedido, BLOQUE};
 use std::sync::Arc;
 
 /// Lo próximo que va a sonar
@@ -94,9 +94,21 @@ impl Motor {
     /// Hace sonar una nota suelta, para escucharla al editar
     pub fn probar(&mut self, canal: usize, tono: u8, fuerza: f64, largo: f64) {
         if let Some(c) = self.proyecto.canales.get(canal) {
-            let inicio = self.segundos();
-            self.mezcla.sonar(&Pedido { osciladores: &c.osciladores, canal, prueba: true, tono, fuerza, inicio, en_grilla: inicio, largo });
+            let (inicio, origen) = (self.segundos(), Origen::Prueba);
+            self.mezcla.sonar(&Pedido { sonido: c, canal, origen, tono, fuerza, inicio, en_grilla: inicio, largo, suelta: largo * 0.95 });
         }
+    }
+
+    /// Una tecla apretada: suena hasta [`Motor::soltar`]. Pueden ser varias a la vez
+    pub fn apretar(&mut self, canal: usize, tono: u8, fuerza: f64) {
+        if let Some(c) = self.proyecto.canales.get(canal) {
+            // Si se pierde el aviso de que se soltó, no queda sonando para siempre
+            let (inicio, origen, largo) = (self.segundos(), Origen::Tecla, 60.);
+            self.mezcla.sonar(&Pedido { sonido: c, canal, origen, tono, fuerza, inicio, en_grilla: inicio, largo, suelta: largo });
+        }
+    }
+    pub fn soltar(&mut self, tono: u8) {
+        self.mezcla.soltar(tono, self.segundos());
     }
 
     /// El paso que está sonando
@@ -130,22 +142,27 @@ impl Motor {
                 m.paso = 0;
             }
             // El swing atrasa los pasos impares
-            let inicio = m.cuando + if m.paso % 2 == 1 { p.swing * dura * 0.5 } else { 0. };
+            let swing = |paso: usize| if paso % 2 == 1 { p.swing * dura * 0.5 } else { 0. };
+            let inicio = m.cuando + swing(m.paso);
             let cae = (inicio * self.hz).ceil() as u64;
             if cae > self.muestra {
                 return cae;
             }
             let mezcla = &mut self.mezcla;
             recorrer(p, m.que, m.paso, |canal, n| {
+                let (sonido, largo) = (&p.canales[canal], n.largo as f64 * dura);
+                // Para ligarse, la nota tiene que llegar hasta donde arranca la siguiente, con su swing
+                let suelta = if sonido.legato { m.cuando + largo + swing(m.paso + n.largo) - inicio + 0.002 } else { largo * 0.95 };
                 mezcla.sonar(&Pedido {
-                    osciladores: &p.canales[canal].osciladores,
+                    sonido,
                     canal,
-                    prueba: false,
+                    origen: Origen::Musica,
                     tono: n.tono,
                     fuerza: n.fuerza,
                     inicio,
                     en_grilla: m.cuando,
-                    largo: n.largo as f64 * dura,
+                    largo,
+                    suelta,
                 })
             });
             if self.metronomo && m.paso % 4 == 0 {

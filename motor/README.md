@@ -17,7 +17,7 @@ Todo Cartucho menos las pantallas, en Rust: los proyectos, las reglas de edició
 Un front usa dos piezas:
 
 - **`Editor`** es el dueño del proyecto. Todo cambio es una `Orden`, y la `Respuesta` trae solo lo que cambió, para volver a dibujarlo. El front no repite reglas ni toca los datos.
-- **`Motor`** suena. El front le da órdenes (`tocar`, `parar`, `probar`, `cambiar`) y le pide audio con `llenar`. Mientras suena, el motor no pide ni libera memoria.
+- **`Motor`** suena. El front le da órdenes (`tocar`, `parar`, `probar`, `apretar`, `soltar`, `cambiar`) y le pide audio con `llenar`. Mientras suena, el motor no pide ni libera memoria.
 
 ## Usarlo
 
@@ -43,7 +43,6 @@ El `Editor` corre en la página y recibe las órdenes en JSON, por ejemplo `{"or
 
 ## Lo que viene
 
-- **MP3** en el motor. Hoy la web lo hace con lamejs.
 - **Efectos en el mixer:** una cadena por canal y otra en el master, en `sonido/mezcla.rs`, entre el volumen y el limitador. Se guardarían en el proyecto.
 - **VST en escritorio:** un tipo más de efecto o instrumento, solo en el adaptador de escritorio. El navegador no puede cargarlos, así que un proyecto que los use tiene que poder abrirse igual sin ellos.
 

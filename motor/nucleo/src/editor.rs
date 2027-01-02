@@ -5,8 +5,12 @@
 //! Las órdenes con `vivo` son para mientras se mueve una perilla: cambian el proyecto sin anotarlo
 //! en el historial. [`Orden::Confirmar`] lo anota al soltar.
 
+use crate::curva::{Curva, Envolvente};
 use crate::demos;
-use crate::proyecto::{nombre_de_patron, Arpegio, Bloque, Canal, Nota, Onda, Oscilador, Patron, Proyecto};
+use crate::proyecto::{
+    nombre_de_patron, Arpegio, Bloque, Canal, Destino, Lfo, Modulacion, Nota, Onda, Oscilador, Patron, Proyecto, Tipo, BANDAS,
+};
+use crate::proyecto::{Bandas, HZ_BANDA, MAX_DB, MAX_TONO, MAX_VOCES, Q_BANDA};
 use crate::proyecto::{MAX_BEATS, MAX_CANALES, MAX_PASOS, MAX_PATRONES, MAX_TRACKS, NOTA_MAX, NOTA_MIN};
 use crate::secuenciador::{canal_suena, es_melodia, largo, track_suena, vuelta, Que};
 use serde::{Deserialize, Serialize};
@@ -107,6 +111,15 @@ pub enum Orden {
     Oscilador {
         canal: usize,
         osc: usize,
+        campo: String,
+        valor: Value,
+        #[serde(default)]
+        vivo: bool,
+    },
+
+    /// Lo que es de todo el instrumento: el LFO, el ecualizador y el legato
+    Sonido {
+        canal: usize,
         campo: String,
         valor: Value,
         #[serde(default)]
@@ -753,6 +766,11 @@ impl Editor {
                 self.confirmar_salvo(vivo, r)?;
             }
 
+            Orden::Sonido { canal, campo, valor, vivo } => {
+                ajustar_canal(self.canal(canal)?, &campo, &valor)?;
+                self.confirmar_salvo(vivo, r)?;
+            }
+
             Orden::AgregarPatron => {
                 let mut n = self.p.patrones.len();
                 if n >= MAX_PATRONES {
@@ -1061,17 +1079,22 @@ fn canal_nuevo(numero: usize) -> Canal {
         volumen,
         semitonos: 0.,
         fino: 0.,
-        ataque: 0.,
-        caida: 0.3,
-        sostenido: 0.5,
-        liberacion: 0.05,
+        envolvente: Envolvente::VACIA,
+        bandas: BANDAS,
         barrido: 0.,
         vibrato: 0.,
         arpegio: Arpegio::Ninguno,
+        voces: 1,
+        apertura: 12.,
     };
     Canal {
         nombre: format!("Canal {numero}"),
         osciladores: [osc(true, Onda::Cuadrada, 1.), osc(false, Onda::Cuadrada, 0.6), osc(false, Onda::Triangular, 0.6)],
+        lfo: Lfo::default(),
+        modulacion: Modulacion::default(),
+        bandas: BANDAS,
+        legato: false,
+        deslizar: 0.,
         base: 60,
         paneo: 0.,
         volumen: 0.5,
@@ -1093,13 +1116,59 @@ fn ajustar(o: &mut Oscilador, campo: &str, valor: &Value, otros: bool) -> R {
         "vol" => o.volumen = n(0., 1.)?,
         "semi" => o.semitonos = n(-24., 24.)?.round(),
         "fine" => o.fino = n(-50., 50.)?.round(),
-        "attack" => o.ataque = n(0., 1.)?,
-        "decay" => o.caida = n(0.03, 2.)?,
-        "sus" => o.sostenido = n(0., 1.)?,
-        "release" => o.liberacion = n(0.01, 2.)?,
         "slide" => o.barrido = n(-36., 36.)?,
         "vib" => o.vibrato = n(0., 1.)?,
+        "uni" => o.voces = n(1., MAX_VOCES as f64)?.round() as usize,
+        "det" => o.apertura = n(0., 100.)?.round(),
+        _ if Envolvente::CAMPOS.contains(&campo) => {
+            o.envolvente.poner(campo, n(f64::MIN, f64::MAX)?, false);
+        }
+        _ => return ajustar_banda(&mut o.bandas, campo, valor),
+    }
+    Ok(())
+}
+
+/// Una banda de un ecualizador: "eq.1.hz"
+fn ajustar_banda(bandas: &mut Bandas, campo: &str, valor: &Value) -> R {
+    let n = |min: f64, max: f64| valor.as_f64().map(|v| v.clamp(min, max)).ok_or("valor");
+    let (i, que) = campo.strip_prefix("eq.").and_then(|x| x.split_once('.')).ok_or("campo")?;
+    let b = i.parse::<usize>().ok().and_then(|i| bandas.get_mut(i)).ok_or("campo")?;
+    match que {
+        "type" => b.tipo = valor.as_str().and_then(Tipo::de).ok_or("valor")?,
+        "hz" => b.hz = n(HZ_BANDA.0, HZ_BANDA.1)?,
+        "db" => b.db = n(-MAX_DB, MAX_DB)?,
+        "q" => b.q = n(Q_BANDA.0, Q_BANDA.1)?,
         _ => return Err("campo"),
+    }
+    Ok(())
+}
+
+fn ajustar_canal(c: &mut Canal, campo: &str, valor: &Value) -> R {
+    let n = |min: f64, max: f64| valor.as_f64().map(|v| v.clamp(min, max)).ok_or("valor");
+    let (si, clave) = (valor.as_bool().ok_or("valor"), valor.as_str());
+    match campo {
+        "lfo.on" => c.lfo.encendido = si?,
+        "lfo.half" => c.lfo.forma = Curva::media_de_valor(valor).ok_or("valor")?,
+        "lfo.dest" => c.lfo.destino = clave.and_then(Destino::de).ok_or("valor")?,
+        "lfo.rate" => c.lfo.velocidad = n(0.1, 20.)?,
+        "lfo.depth" => c.lfo.cantidad = n(0., 1.)?,
+        "lfo.delay" => c.lfo.entrada = n(0., 2.)?,
+        "mod.on" => c.modulacion.encendida = si?,
+        "mod.pitch" => c.modulacion.tono = n(-MAX_TONO, MAX_TONO)?,
+        "mod.vol" => c.modulacion.volumen = n(-1., 1.)?,
+        "mod.duty" => c.modulacion.pulso = n(-1., 1.)?,
+        "mod.det" => c.modulacion.apertura = n(-1., 1.)?,
+        "mod.lfo" => c.modulacion.lfo = n(-1., 1.)?,
+        "legato" => c.legato = si?,
+        "glide" => c.deslizar = n(0., 1.)?,
+        _ if campo.strip_prefix("mod.").is_some_and(|k| Envolvente::CAMPOS.contains(&k)) => {
+            c.modulacion.envolvente.poner(&campo[4..], n(f64::MIN, f64::MAX)?, true);
+        }
+        _ if campo.starts_with("lfo.osc.") || campo.starts_with("mod.osc.") => {
+            let cuales = if campo.starts_with('l') { &mut c.lfo.osciladores } else { &mut c.modulacion.osciladores };
+            *campo[8..].parse::<usize>().ok().and_then(|i| cuales.get_mut(i)).ok_or("campo")? = si?;
+        }
+        _ => return ajustar_banda(&mut c.bandas, campo, valor),
     }
     Ok(())
 }
@@ -1113,7 +1182,7 @@ fn azar(c: &Canal, largo: usize, semilla: u32) -> Vec<Nota> {
         x ^= x << 5;
         x % n
     };
-    let golpe = !c.osciladores.iter().any(|o| o.encendido && o.sostenido > 0.);
+    let golpe = !c.osciladores.iter().any(|o| o.encendido && o.envolvente.sostiene());
     let raiz = c.base as i32 / 12 * 12 + 9 - if c.base % 12 < 9 { 12 } else { 0 };
     let mut l: Vec<Nota> = vec![];
     for paso in 0..largo {

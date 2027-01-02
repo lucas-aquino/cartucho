@@ -84,7 +84,14 @@ sleep 6
 # Se abre la pantalla de Android para elegir dónde
 mirar; echo ---
 tocar '(text|content-desc)="(SAVE|Save|GUARDAR|Guardar)"'
-sleep 3
+# Android crea el archivo vacío y la app lo escribe después: en un emulador lento puede tardar
+for i in $(seq 20); do
+  sleep 2
+  peso=$(adb shell 'stat -c %s /sdcard/Download/*.mp3' 2>/dev/null | tr -d '\r' | head -1)
+  echo "$((i * 2)) s: ${peso:-nada} bytes"
+  [ "$i" = 1 ] && { mirar | grep -iE 'guard|archivo' || true; }
+  [[ "$peso" =~ ^[0-9]+$ ]] && [ "$peso" -gt 100000 ] && break
+done
 adb shell ls -l /sdcard/Download
 mp3=$(adb shell ls /sdcard/Download | grep -m1 'mp3' | tr -d '\r') || fallo 'no guardó el MP3'
 adb pull "/sdcard/Download/$mp3" prueba.mp3
