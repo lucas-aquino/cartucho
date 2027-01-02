@@ -10,8 +10,9 @@ import '../visualizador.dart';
 import 'exportar.dart';
 
 class Ajustes extends StatefulWidget {
-  const Ajustes(this.e, {super.key});
+  const Ajustes(this.e, {super.key, required this.alVolver});
   final Estudio e;
+  final VoidCallback alVolver;
 
   @override
   State<Ajustes> createState() => _AjustesState();
@@ -64,7 +65,7 @@ class _AjustesState extends State<Ajustes> {
     final ultimas = _medidas.reversed.take(10).toList()..sort();
     return Pagina(
       children: [
-        const Titulo('Configuración'),
+        Titulo('Configuración', alVolver: widget.alVolver),
         Seccion(
           titulo: 'Usuario',
           children: [
@@ -216,7 +217,11 @@ class _AjustesState extends State<Ajustes> {
 }
 
 const _ayuda = [
-  ('Proyectos', 'los cambios se guardan solos en este equipo. Para llevarlos a otro, exporta en formato Proyecto y cárgalo desde Inicio.'),
+  (
+    'Proyectos',
+    'los cambios se guardan solos, dentro de la app. Si la desinstalas se pueden perder: para tener una copia o llevarlos a otro equipo, '
+        'exporta en formato Proyecto y cárgalo desde Inicio.',
+  ),
   ('Loop', 'repite el instrumento elegido hasta completar el patrón. Se repite 1 beat, 2 beats o compases enteros, según dónde esté su última nota.'),
   ('Rack', 'toca un instrumento para elegirlo, y otra vez para escucharlo solo. Con el mouse, el botón derecho borra un paso.'),
   (

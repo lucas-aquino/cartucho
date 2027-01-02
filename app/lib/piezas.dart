@@ -39,33 +39,37 @@ class Boton extends StatelessWidget {
   final double ancho, alto;
 
   @override
-  Widget build(BuildContext context) => TooltipVisibility(
-    visible: globo,
-    child: Tooltip(
-      message: etiqueta,
-      child: Semantics(
-        button: true,
-        enabled: alTocar != null,
-        toggled: marcado,
-        // El globo ya lo dice en voz alta; sin él, se dice acá
-        label: globo ? null : etiqueta,
-        onTap: globo ? null : alTocar,
-        excludeSemantics: !globo,
-        child: Opacity(
-          opacity: alTocar == null ? .4 : 1,
-          child: Material(
-            color: color ?? Tono.boton,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-              side: BorderSide(color: marcado == true ? Tono.dorado : color ?? Tono.borde),
-            ),
-            child: InkWell(
-              onTap: alTocar,
-              borderRadius: BorderRadius.circular(10),
-              child: SizedBox(
-                width: ancho,
-                height: alto,
-                child: Center(child: child),
+  Widget build(BuildContext context) => Semantics(
+    // Que no se junte con el texto de al lado
+    container: true,
+    child: TooltipVisibility(
+      visible: globo,
+      child: Tooltip(
+        message: etiqueta,
+        child: Semantics(
+          button: true,
+          enabled: alTocar != null,
+          toggled: marcado,
+          // El globo ya lo dice en voz alta; sin él, se dice acá
+          label: globo ? null : etiqueta,
+          onTap: globo ? null : alTocar,
+          excludeSemantics: !globo,
+          child: Opacity(
+            opacity: alTocar == null ? .4 : 1,
+            child: Material(
+              color: color ?? Tono.boton,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: marcado == true ? Tono.dorado : color ?? Tono.borde),
+              ),
+              child: InkWell(
+                onTap: alTocar,
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  width: ancho,
+                  height: alto,
+                  child: Center(child: child),
+                ),
               ),
             ),
           ),

@@ -51,12 +51,15 @@ enum Pantalla {
   rack(Icono.rack, 'Channel rack'),
   piano(Icono.piano, 'Piano roll'),
   cancion(Icono.cancion, 'Canción'),
-  exportar(Icono.exportar, 'Exportar'),
-  ajustes(Icono.ajustes, 'Configuración');
 
-  const Pantalla(this.icono, this.nombre);
+  // A estas se entra desde Inicio
+  exportar(Icono.exportar, 'Exportar', enBarra: false),
+  ajustes(Icono.usuario, 'Configuración', enBarra: false);
+
+  const Pantalla(this.icono, this.nombre, {this.enBarra = true});
   final Icono icono;
   final String nombre;
+  final bool enBarra;
 }
 
 /// Lo que rodea a las pantallas: la barra flotante, los avisos y el paso que va sonando.
@@ -232,12 +235,17 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
                     // Al cambiar de tema se dibuja todo de nuevo
                     key: ValueKey(e.granate),
                     child: switch (_ahora) {
-                      Pantalla.inicio => Inicio(e, alAbrir: () => _ir(Pantalla.rack)),
+                      Pantalla.inicio => Inicio(
+                        e,
+                        alAbrir: () => _ir(Pantalla.rack),
+                        alExportar: () => _ir(Pantalla.exportar),
+                        alAjustes: () => _ir(Pantalla.ajustes),
+                      ),
                       Pantalla.rack => Rack(e, alPiano: () => _ir(Pantalla.piano)),
                       Pantalla.piano => Piano(_rollos[Pantalla.piano]!),
                       Pantalla.cancion => Cancion(_rollos[Pantalla.cancion]!),
-                      Pantalla.exportar => Exportar(e),
-                      Pantalla.ajustes => Ajustes(e),
+                      Pantalla.exportar => Exportar(e, alVolver: () => _ir(Pantalla.inicio)),
+                      Pantalla.ajustes => Ajustes(e, alVolver: () => _ir(Pantalla.inicio)),
                     },
                   ),
                 ),
@@ -300,11 +308,14 @@ class _Barra extends StatelessWidget {
   final Pantalla ahora;
   final ValueChanged<Pantalla> alIr;
 
+  /// Exportar y Configuración son parte de Inicio
+  Pantalla get _marcada => ahora.enBarra ? ahora : Pantalla.inicio;
+
   @override
   Widget build(BuildContext context) => Container(
     height: parada ? null : 64,
     width: parada ? 58 : null,
-    constraints: parada ? const BoxConstraints(maxHeight: 340) : const BoxConstraints(maxWidth: 420),
+    constraints: parada ? const BoxConstraints(maxHeight: 240) : const BoxConstraints(maxWidth: 420),
     padding: EdgeInsets.all(parada ? 5 : 7),
     decoration: BoxDecoration(
       color: const Color(0xf51b1517),
@@ -315,21 +326,21 @@ class _Barra extends StatelessWidget {
     child: Flex(
       direction: parada ? Axis.vertical : Axis.horizontal,
       children: [
-        for (final p in Pantalla.values)
+        for (final p in Pantalla.values.where((p) => p.enBarra))
           Expanded(
             child: Tooltip(
               message: p.nombre,
               child: Semantics(
                 button: true,
-                selected: p == ahora,
+                selected: p == _marcada,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => alIr(p),
                   child: Container(
                     height: 50,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: p == ahora ? const Color(0x1fffffff) : null, borderRadius: BorderRadius.circular(25)),
-                    child: Dibujo(p.icono, color: p == ahora ? Tono.dorado : Tono.crema, lado: 25),
+                    decoration: BoxDecoration(color: p == _marcada ? const Color(0x1fffffff) : null, borderRadius: BorderRadius.circular(25)),
+                    child: Dibujo(p.icono, color: p == _marcada ? Tono.dorado : Tono.crema, lado: 25),
                   ),
                 ),
               ),

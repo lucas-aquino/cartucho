@@ -123,9 +123,20 @@ void main() {
     testWidgets('todas las pantallas entran en ${medida.width.round()} de ancho', (t) async {
       await abrirApp(t, medida);
       for (final p in Pantalla.values) {
-        await t.tap(find.byTooltip(p.nombre));
+        if (!p.enBarra) {
+          await t.tap(find.byTooltip('Inicio'));
+          await t.pump(const Duration(milliseconds: 300));
+        }
+        final entrada = p == Pantalla.exportar ? find.text('Exportar') : find.byTooltip(p.nombre);
+        await t.ensureVisible(entrada);
+        await t.pump();
+        await t.tap(entrada);
         await t.pump(const Duration(milliseconds: 300));
         expect(t.takeException(), null, reason: p.nombre);
+        if (!p.enBarra) {
+          // Para los lectores de pantalla, el botón y el título son dos cosas
+          expect(t.getSemantics(find.byTooltip('Volver')), isSemantics(tooltip: 'Volver', label: '', isButton: true, isHeader: false));
+        }
       }
       await t.pumpWidget(const SizedBox());
     });
@@ -725,6 +736,8 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
     await t.pump();
 
+    await t.tap(find.byTooltip('Inicio'));
+    await t.pumpAndSettle();
     await t.tap(find.byTooltip('Configuración'));
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextField, 'Tu nombre'), ' Lu ');
@@ -749,7 +762,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('Canción: '), findsOneWidget);
 
-    await t.tap(find.byTooltip('Exportar'));
+    await t.ensureVisible(find.byTooltip('Volver', skipOffstage: false));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Volver'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Exportar'));
     await t.pumpAndSettle();
     expect(find.text('320'), findsOneWidget);
     expect(find.bySemanticsLabel('Exportar archivo'), findsOneWidget);
