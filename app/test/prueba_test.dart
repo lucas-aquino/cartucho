@@ -133,7 +133,10 @@ void main() {
         await t.tap(entrada);
         await t.pump(const Duration(milliseconds: 300));
         expect(t.takeException(), null, reason: p.nombre);
-        if (!p.enBarra) expect(find.byTooltip('Volver'), findsOneWidget);
+        if (!p.enBarra) {
+          // Para los lectores de pantalla, el botón y el título son dos cosas
+          expect(t.getSemantics(find.byTooltip('Volver')), isSemantics(tooltip: 'Volver', label: '', isButton: true, isHeader: false));
+        }
       }
       await t.pumpWidget(const SizedBox());
     });
