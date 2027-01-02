@@ -236,7 +236,10 @@ const _ayuda = [
     'un movimiento que se repite, con la forma que le dibujes: haces media onda y la otra mitad sale igual, dada vuelta. Un toque '
         'agrega un punto. Mueve el tono, el volumen o el ancho del pulso. Entrada es cuánto tarda en aparecer.',
   ),
-  ('EQ', 'arrastra cada banda a lo ancho para elegir la frecuencia y a lo alto para subirla o bajarla. En los cortes, lo alto es la resonancia.'),
+  (
+    'EQ',
+    'arrastra cada banda a lo ancho para elegir la frecuencia y a lo alto para subirla o bajarla. En los cortes, lo alto es la resonancia. Cada oscilador tiene el suyo, y la pestaña EQ es para todo el instrumento.',
+  ),
   ('Legato', 'las notas pegadas se unen sin volver a atacar. Deslizar es cuánto tarda en llegar de una nota a la otra.'),
   (
     'Envelope',

@@ -366,6 +366,13 @@ class Estudio extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Si se ve el ecualizador de los osciladores
+  bool eqAbierto = false;
+  void abrirEq() {
+    eqAbierto = !eqAbierto;
+    notifyListeners();
+  }
+
   void elegirOsc(int i) {
     osc = i;
     notifyListeners();

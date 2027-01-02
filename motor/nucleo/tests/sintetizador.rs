@@ -284,3 +284,28 @@ fn la_senoidal_es_pura() {
         assert!(armonico(k) < armonico(1.) * 0.005, "{k}");
     }
 }
+
+#[test]
+fn cada_oscilador_tiene_su_ecualizador() {
+    // El primero es una senoidal grave y el segundo una aguda: se corta solo lo del segundo
+    let con = |corte: Option<usize>| {
+        tocar(
+            &proyecto(&[(0, 45, 16)], 0., |c| {
+                c.osciladores[1] = c.osciladores[0];
+                c.osciladores[1].semitonos = 24.;
+                for o in &mut c.osciladores[..2] {
+                    o.onda = Onda::Senoidal;
+                }
+                if let Some(i) = corte {
+                    let b = &mut c.osciladores[i].bandas[0];
+                    (b.tipo, b.hz) = (Tipo::CorteGraves, 8000.);
+                }
+            }),
+            1.,
+        )
+    };
+    let parte = |corte| con(corte)[en(0.2)..en(0.9)].to_vec();
+    cerca(tono(&parte(Some(1))), 110.);
+    cerca(tono(&parte(Some(0))), 440.);
+    assert!(nivel(&parte(None)) > nivel(&parte(Some(1))) * 1.3);
+}

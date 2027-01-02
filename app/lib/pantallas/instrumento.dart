@@ -47,8 +47,7 @@ class Instrumento extends StatelessWidget {
       for (var i = 0; i < 3; i++) ('Osc ${i + 1}', 'Oscilador ${i + 1}', osciladores[i]['on'] as bool),
       ('ENV', 'Envelope 2', c['mod']['on'] as bool),
       ('LFO', 'LFO', c['lfo']['on'] as bool),
-      // Los cortes y la muesca actúan siempre
-      ('EQ', 'Ecualizador', (c['eq'] as List).any((b) => b['db'] != 0 || !['ls', 'bell', 'hs'].contains(b['type']))),
+      ('EQ', 'Ecualizador', _actua(c['eq'])),
     ];
     return Seccion(
       children: [
@@ -83,7 +82,7 @@ class Instrumento extends StatelessWidget {
           child: switch (e.osc) {
             3 => _Modulacion(e),
             4 => _Lfo(e),
-            5 => _Ecualizador(e, key: ValueKey(e.canal)),
+            5 => _Ecualizador(e, key: ValueKey(e.canal), leer: () => e.proyecto['ch'][e.canal]['eq'], poner: e.sonido),
             _ => _oscilador(osciladores),
           },
         ),
@@ -96,7 +95,17 @@ class Instrumento extends StatelessWidget {
   Widget _oscilador(List osciladores) {
     final Json o = osciladores[e.osc];
     final bool on = o['on'];
-    Widget p(String campo, String nombre, double desde, double hasta, double salto, String Function(num) texto, {bool activa = true}) => Knob(
+    Widget p(
+      String campo,
+      String nombre,
+      double desde,
+      double hasta,
+      double salto,
+      String Function(num) texto, {
+      bool activa = true,
+      List<double> trabas = const [],
+    }) => Knob(
+      trabas: trabas,
       nombre: nombre,
       valor: o[campo],
       desde: desde,
@@ -137,7 +146,7 @@ class Instrumento extends StatelessWidget {
         Knobs(
           children: [
             p('vol', 'Vol.', 0, 1, .01, _porciento),
-            p('semi', 'Tono', -24, 24, 1, (v) => _conSigno(v, 'st')),
+            p('semi', 'Tono', -24, 24, 1, (v) => _conSigno(v, 'st'), trabas: const [-12, 12]),
             p('fine', 'Fino', -50, 50, 1, (v) => _conSigno(v, 'ct')),
             p('uni', 'Voces', 1, 8, 1, (v) => '${v.round()}'),
             // Con una sola no hay nada que abrir
@@ -149,7 +158,6 @@ class Instrumento extends StatelessWidget {
         EditorDeEnvelope(
           key: ValueKey(('osc', e.canal, e.osc)),
           etiqueta: 'Envelope del oscilador',
-          enEscalones: true,
           activa: on,
           leer: () => e.proyecto['ch'][e.canal]['osc'][e.osc],
           alCambiar: e.oscilador,
@@ -170,9 +178,60 @@ class Instrumento extends StatelessWidget {
             ),
           ),
         ),
+        _abrirEcualizador(_actua(o['eq'])),
+        if (e.eqAbierto)
+          Opacity(
+            opacity: on ? 1 : .4,
+            child: IgnorePointer(
+              ignoring: !on,
+              child: _Ecualizador(
+                e,
+                key: ValueKey(('eq', e.canal, e.osc)),
+                de: ' del oscilador ${e.osc + 1}',
+                leer: () => e.proyecto['ch'][e.canal]['osc'][e.osc]['eq'],
+                poner: e.oscilador,
+              ),
+            ),
+          ),
       ],
     );
   }
+
+  /// El renglón que muestra o guarda el ecualizador del oscilador
+  Widget _abrirEcualizador(bool encendido) => Semantics(
+    button: true,
+    expanded: e.eqAbierto,
+    label: 'Ecualizador del oscilador ${e.osc + 1}, ${encendido ? 'encendido' : 'apagado'}',
+    excludeSemantics: true,
+    onTap: e.abrirEq,
+    child: Material(
+      color: Tono.boton,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: Tono.borde),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: e.abrirEq,
+        child: Container(
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            spacing: 10,
+            children: [
+              const Expanded(child: Text('Ecualizador', style: TextStyle(fontSize: 16))),
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: encendido ? Tono.dorado : Tono.borde),
+              ),
+              Icon(e.eqAbierto ? Icons.expand_less : Icons.expand_more, color: Tono.suave),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   Widget _pestana(int i, String corto, String nombre, bool encendido) => Semantics(
     button: true,
@@ -346,7 +405,16 @@ class _Modulacion extends StatelessWidget {
       e.probarSonido((t + .1).clamp(.4, 4.0).toDouble());
     }
 
-    Widget p(String campo, String nombre, double tope, double salto, String Function(num) texto, {bool sirve = true}) => Knob(
+    Widget p(
+      String campo,
+      String nombre,
+      double tope,
+      double salto,
+      String Function(num) texto, {
+      bool sirve = true,
+      List<double> trabas = const [],
+    }) => Knob(
+      trabas: trabas,
       nombre: nombre,
       valor: m[campo],
       desde: -tope,
@@ -393,7 +461,7 @@ class _Modulacion extends StatelessWidget {
         const Text('Mueve', style: TextStyle(color: Tono.suave, fontSize: 14)),
         Knobs(
           children: [
-            p('pitch', 'Tono', 36, 1, (v) => _conSigno(v, 'st')),
+            p('pitch', 'Tono', 36, 1, (v) => _conSigno(v, 'st'), trabas: const [-24, -12, 12, 24]),
             p('vol', 'Volumen', 1, .05, cuanto),
             // Lo que ahora no tiene qué mover queda apagado
             p('duty', 'Pulso', 1, .05, cuanto, sirve: hayPulso),
@@ -497,13 +565,21 @@ const _tipos = {
   'lp': ('Corte de agudos', 'M3 6H25C33 6 35 16 41 16'),
   'notch': ('Muesca', 'M3 5H13C20 5 21 11 22 16C23 11 24 5 31 5H41'),
 };
+
+/// Si un ecualizador cambia algo: los cortes y la muesca actúan siempre
+bool _actua(List eq) => eq.any((b) => b['db'] != 0 || !['ls', 'bell', 'hs'].contains(b['type']));
 bool _esCorte(Json b) => b['type'] == 'hp' || b['type'] == 'lp';
 double _enDb(num q) => 20 * log(q) / ln10;
 
 /// Tres bandas: cada una se arrastra a lo ancho (la frecuencia) y a lo alto.
 class _Ecualizador extends StatefulWidget {
-  const _Ecualizador(this.e, {super.key});
+  const _Ecualizador(this.e, {super.key, this.de = '', required this.leer, required this.poner});
   final Estudio e;
+
+  /// De quién es, para los lectores de pantalla
+  final String de;
+  final List Function() leer;
+  final void Function(String campo, Object valor, {bool vivo}) poner;
 
   @override
   State<_Ecualizador> createState() => _EcualizadorState();
@@ -515,24 +591,26 @@ class _EcualizadorState extends State<_Ecualizador> {
   int _banda = 0;
   bool _agarrada = false, _movio = false;
   Size _t = Size.zero;
-  List get _bandas => e.proyecto['ch'][e.canal]['eq'];
+  List get _bandas => widget.leer();
 
-  void _poner(String campo, Object v, {bool vivo = true}) => e.sonido('eq.$_banda.$campo', v, vivo: vivo);
+  void _poner(String campo, Object v, {bool vivo = true}) => widget.poner('eq.$_banda.$campo', v, vivo: vivo);
 
   void _mover(Offset p) {
     if (!_agarrada) return;
     _movio = true;
     final f = _Curva.frecuencia(p.dx, _t), db = _Curva.db(p.dy, _t);
     final Json b = _bandas[_banda];
+    // Cerca de 0 dB se acomoda solo
+    final justo = db.abs() < .6 ? 0 : (db * 10).round() / 10;
     _poner('hz', _redonda(f));
     if (_esCorte(b)) {
-      _poner('q', pow(10, db.round() / 20));
+      _poner('q', pow(10, justo / 20));
     } else if (b['type'] != 'notch') {
-      _poner('db', db.round());
+      _poner('db', justo);
     }
   }
 
-  static num _redonda(num f) => f < 200 ? f.round() : (f < 2000 ? (f / 10).round() * 10 : (f / 100).round() * 100);
+  static num _redonda(num f) => f < 1000 ? f.round() : (f / 10).round() * 10;
 
   void _soltar() {
     if (!_agarrada) return;
@@ -576,7 +654,7 @@ class _EcualizadorState extends State<_Ecualizador> {
             _t = Size(caja.maxWidth, _alto);
             return Semantics(
               container: true,
-              label: 'Curva del ecualizador. Los valores de la banda elegida están en los controles de abajo.',
+              label: 'Curva del ecualizador${widget.de}. Los valores de la banda elegida están en los controles de abajo.',
               child: RawGestureDetector(
                 gestures: {
                   Agarre: GestureRecognizerFactoryWithHandlers<Agarre>(
@@ -644,9 +722,9 @@ class _EcualizadorState extends State<_Ecualizador> {
               _poner('hz', _redonda(pow(2, v)).clamp(40, 16000));
             }),
             if (_esCorte(b))
-              p('Resonancia', _enDb(b['q']), -12, 12, 1, (v) => _conSigno(v, 'dB'), (v) => _poner('q', pow(10, v / 20)))
+              p('Resonancia', _enDb(b['q']), -12, 12, .5, _decibeles, (v) => _poner('q', pow(10, v / 20)))
             else if (tipo != 'notch')
-              p('Ganancia', (b['db'] as num).toDouble(), -12, 12, 1, (v) => _conSigno(v, 'dB'), (v) => _poner('db', v)),
+              p('Ganancia', (b['db'] as num).toDouble(), -12, 12, .5, _decibeles, (v) => _poner('db', v)),
             if (tipo == 'bell' || tipo == 'notch')
               p('Ancho', -log(b['q']) / ln2, -3, 2, .05, (v) => '${_octavas(pow(2, -v)).toStringAsFixed(1).replaceFirst('.', ',')} oct', (v) {
                 _poner('q', pow(2, -v));
@@ -655,6 +733,11 @@ class _EcualizadorState extends State<_Ecualizador> {
         ),
       ],
     );
+  }
+
+  static String _decibeles(num v) {
+    final x = (v * 10).round() / 10;
+    return '${x > 0 ? '+' : ''}${x % 1 == 0 ? x.round() : '$x'.replaceFirst('.', ',')} dB';
   }
 
   static String _hz(num f) => f < 1000 ? '${f.round()} Hz' : '${(f / 1000).toStringAsFixed(1).replaceFirst('.', ',')} kHz';
@@ -724,8 +807,14 @@ class _Curva extends CustomPainter {
       }
       final alto = y(suma.clamp(-60, 60), t);
       px == 0 ? curva.moveTo(0, alto) : curva.lineTo(px, alto);
-      if (px % 6 == 0) l.drawRect(Rect.fromLTRB(px, min(alto, y(0, t)), px + 5, max(alto, y(0, t))), Paint()..color = Tono.rojo);
     }
+    l.drawPath(
+      Path.from(curva)
+        ..lineTo(t.width, t.height)
+        ..lineTo(0, t.height)
+        ..close(),
+      relleno(0, t.height),
+    );
     l.drawPath(
       curva,
       Paint()

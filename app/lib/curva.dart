@@ -130,6 +130,17 @@ class _Lugar {
   double valor(double y) => (1 - (y - arriba) / alto).clamp(0.0, 1.0);
 }
 
+/// Lo que queda debajo de una curva: de transparente arriba a un color suave abajo
+Paint relleno(double arriba, double abajo, [double opaco = 1]) => Paint()
+  ..shader = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Tono.rojo.withValues(alpha: 0),
+      Tono.rojo.withValues(alpha: .6 * opaco),
+    ],
+  ).createShader(Rect.fromLTRB(0, arriba, 1, abajo));
+
 typedef _Toma = ({bool tramo, int cual});
 
 class _EditorDeMediaOndaState extends State<EditorDeMediaOnda> {
@@ -153,7 +164,7 @@ class _EditorDeMediaOndaState extends State<EditorDeMediaOnda> {
       p[i][2] = _combaPara(l.valor(donde.dy), p[i - 1][1], p[i][1]);
     } else {
       _correr(p, i, l.tiempo(donde.dx));
-      p[i][1] = (l.valor(donde.dy) * 20).round() / 20;
+      p[i][1] = (l.valor(donde.dy) * 100).round() / 100;
     }
     _mandar(p);
   }
@@ -165,7 +176,7 @@ class _EditorDeMediaOndaState extends State<EditorDeMediaOnda> {
   void _correr(List<List<num>> p, int i, double lugar) {
     if (!_seCorre(i, p.length)) return;
     final juntos = p[i][0] + p[i + 1][0];
-    p[i][0] = (((lugar - _tiempos(p)[i - 1]) * 100).round() / 100).clamp(0, juntos);
+    p[i][0] = (((lugar - _tiempos(p)[i - 1]) * 500).round() / 500).clamp(0, juntos);
     p[i + 1][0] = juntos - p[i][0];
   }
 
@@ -182,7 +193,7 @@ class _EditorDeMediaOndaState extends State<EditorDeMediaOnda> {
     if (!widget.activa || p.length >= _maxPuntos || i < 1) return;
     final d = (((s - t[i - 1]) * 100).round() / 100).clamp(0, p[i][0]);
     p[i][0] = p[i][0] - d;
-    p.insert(i, [d, (l.valor(donde.dy) * 20).round() / 20, 0]);
+    p.insert(i, [d, (l.valor(donde.dy) * 100).round() / 100, 0]);
     _elegido = i;
     _mandar(p, vivo: false);
   }
@@ -198,22 +209,30 @@ class _EditorDeMediaOndaState extends State<EditorDeMediaOnda> {
   Widget build(BuildContext context) {
     final p = _puntos, t = _tiempos(p), i = _elegido.clamp(0, p.length - 1);
     String porciento(num v) => '${(v * 100).round()} %';
-    Widget perilla(String nombre, num valor, double desde, String Function(num) texto, bool activa, void Function(List<List<num>>, double) poner) =>
-        Knob(
-          nombre: nombre,
-          valor: valor,
-          desde: desde,
-          hasta: 1,
-          salto: .01,
-          texto: texto,
-          activa: widget.activa && activa,
-          alMover: (v) {
-            final p = _puntos;
-            poner(p, v);
-            _mandar(p);
-          },
-          alSoltar: widget.alSoltar,
-        );
+    Widget perilla(
+      String nombre,
+      num valor,
+      double desde,
+      String Function(num) texto,
+      bool activa,
+      void Function(List<List<num>>, double) poner, {
+      List<double> trabas = const [],
+    }) => Knob(
+      trabas: trabas,
+      nombre: nombre,
+      valor: valor,
+      desde: desde,
+      hasta: 1,
+      salto: .01,
+      texto: texto,
+      activa: widget.activa && activa,
+      alMover: (v) {
+        final p = _puntos;
+        poner(p, v);
+        _mandar(p);
+      },
+      alSoltar: widget.alSoltar,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
@@ -239,7 +258,7 @@ class _EditorDeMediaOndaState extends State<EditorDeMediaOnda> {
         ),
         Knobs(
           children: [
-            perilla('Lugar', t[i], 0, porciento, _seCorre(i, p.length), (p, v) => _correr(p, i, v)),
+            perilla('Lugar', t[i], 0, porciento, _seCorre(i, p.length), (p, v) => _correr(p, i, v), trabas: const [.5]),
             perilla('Nivel', p[i][1], 0, porciento, true, (p, v) => p[i][1] = v),
             perilla(
               'Curva',
@@ -277,7 +296,6 @@ class EditorDeEnvelope extends StatefulWidget {
     required this.alCambiar,
     required this.alSoltar,
     this.larga = false,
-    this.enEscalones = false,
     this.activa = true,
   });
   final String etiqueta;
@@ -290,8 +308,6 @@ class EditorDeEnvelope extends StatefulWidget {
   /// Puede ser más lenta (los topes son los de motor/nucleo/src/curva.rs)
   final bool larga;
 
-  /// El volumen de un oscilador tiene 15 niveles, como en las consolas
-  final bool enEscalones;
   final bool activa;
 
   @override
@@ -307,8 +323,23 @@ class _EditorDeEnvelopeState extends State<EditorDeEnvelope> {
   Size _t = Size.zero;
 
   /// Cuánto tiempo entra. Queda quieta mientras se arrastra
-  double _ventana = 1;
-  _Lugar get _lugar => _Lugar(_t, _ventana);
+  late double _ventana = max(.25, _tiempos(_puntos).last * 1.25);
+
+  /// La que se ve: la sigue de a poco
+  late double _vista = _ventana;
+  _Lugar get _lugar => _Lugar(_t, _vista);
+
+  /// Se abre o se cierra solo lo que haga falta, sin dar saltos
+  void _acomodar() {
+    final total = _tiempos(_puntos).last;
+    _ventana = max(.25, _ventana.clamp(total / .95, max(total / .95, total / .35)));
+  }
+
+  /// Al soltar queda lugar a la derecha para seguir estirando
+  void _listo() {
+    setState(() => _ventana = max(_ventana, _tiempos(_puntos).last * 1.25));
+    widget.alSoltar();
+  }
 
   (double, double) _limites(String campo) => switch (campo) {
     'attack' when !widget.larga => (0, 1),
@@ -336,8 +367,7 @@ class _EditorDeEnvelopeState extends State<EditorDeEnvelope> {
 
   void _tiempo(String campo, double v) {
     final (desde, hasta) = _limites(campo);
-    final paso = v < .1 ? 1000 : 100;
-    widget.alCambiar(campo, ((v * paso).round() / paso).clamp(desde, hasta));
+    widget.alCambiar(campo, ((v * 1000).round() / 1000).clamp(desde, hasta));
   }
 
   void _mover(Offset donde) {
@@ -351,26 +381,21 @@ class _EditorDeEnvelopeState extends State<EditorDeEnvelope> {
     } else {
       // Los que siguen se corren con él
       _tiempo(_campos[i], l.tiempo(donde.dx) - _tiempos(p)[i - 1]);
-      if (i == 4) widget.alCambiar('sus', (l.valor(donde.dy) * 20).round() / 20);
+      if (i == 4) widget.alCambiar('sus', (l.valor(donde.dy) * 100).round() / 100);
     }
   }
 
   void _soltar() {
     if (_toma == null) return;
     setState(() => _toma = null);
-    if (_movio) widget.alSoltar();
+    if (_movio) _listo();
     _movio = false;
   }
 
   @override
   Widget build(BuildContext context) {
     final e = widget.leer(), p = _puntos;
-    if (_toma == null) {
-      _ventana = .25;
-      while (_ventana < _tiempos(p).last * 1.25) {
-        _ventana *= 2;
-      }
-    }
+    if (_toma == null) _acomodar();
     Widget tiempo(String campo, String nombre, {bool activa = true}) {
       final (desde, hasta) = _limites(campo);
       // La raíz da más detalle a los cortos
@@ -379,11 +404,11 @@ class _EditorDeEnvelopeState extends State<EditorDeEnvelope> {
         valor: sqrt(e[campo]),
         desde: sqrt(desde),
         hasta: sqrt(hasta),
-        salto: .01,
+        salto: .005,
         texto: (v) => enTiempo(v * v),
         activa: widget.activa && activa,
         alMover: (v) => _tiempo(campo, v * v),
-        alSoltar: widget.alSoltar,
+        alSoltar: _listo,
       );
     }
 
@@ -391,18 +416,26 @@ class _EditorDeEnvelopeState extends State<EditorDeEnvelope> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        _Grafico(
-          etiqueta: '${widget.etiqueta}. Los mismos valores están en los controles de abajo.',
-          alto: 170,
-          vale: (p) => _cerca(p) != null,
-          alAgarrar: (p) {
-            if (_toma == null) setState(() => _toma = _cerca(p));
-          },
-          alMover: _mover,
-          alSoltar: _soltar,
-          dibujo: (t) {
-            _t = t;
-            return _DibujoDeCurva(p, _lugar, activa: widget.activa, toma: _toma, sus: p.length > 5 ? 4 : null, enEscalones: widget.enEscalones);
+        TweenAnimationBuilder(
+          tween: Tween<double>(end: _ventana),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          builder: (_, v, _) {
+            _vista = v;
+            return _Grafico(
+              etiqueta: '${widget.etiqueta}. Los mismos valores están en los controles de abajo.',
+              alto: 170,
+              vale: (p) => _cerca(p) != null,
+              alAgarrar: (p) {
+                if (_toma == null) setState(() => _toma = _cerca(p));
+              },
+              alMover: _mover,
+              alSoltar: _soltar,
+              dibujo: (t) {
+                _t = t;
+                return _DibujoDeCurva(p, _lugar, activa: widget.activa, toma: _toma, sus: p.length > 5 ? 4 : null);
+              },
+            );
           },
         ),
         Knobs(
@@ -420,7 +453,7 @@ class _EditorDeEnvelopeState extends State<EditorDeEnvelope> {
               texto: (v) => '${(v * 100).round()} %',
               activa: widget.activa,
               alMover: (v) => widget.alCambiar('sus', v),
-              alSoltar: widget.alSoltar,
+              alSoltar: _listo,
             ),
             tiempo('release', 'Release', activa: e['sus'] > 0),
           ],
@@ -431,10 +464,10 @@ class _EditorDeEnvelopeState extends State<EditorDeEnvelope> {
 }
 
 class _DibujoDeCurva extends CustomPainter {
-  _DibujoDeCurva(this.p, this.l, {required this.activa, this.elegido, this.toma, this.sus, this.enEscalones = false});
+  _DibujoDeCurva(this.p, this.l, {required this.activa, this.elegido, this.toma, this.sus});
   final List<List<num>> p;
   final _Lugar l;
-  final bool activa, enEscalones;
+  final bool activa;
 
   /// Dónde espera mientras dure la nota
   final int? sus;
@@ -495,18 +528,13 @@ class _DibujoDeCurva extends CustomPainter {
         c.drawRect(Rect.fromLTWH(l.x(v), l.y(1), 1, l.alto), Paint()..color = Tono.apagado);
       }
     } else {
-      for (var i = 1; i < 5; i++) {
-        final v = l.ventana * i / 5, x = l.x(v);
+      // Una marca cada tanto, en números redondos
+      final cada = const [.05, .1, .2, .5, 1, 2, 5].firstWhere((x) => l.ventana / x <= 5.5, orElse: () => 10).toDouble();
+      for (var i = 1; l.x(cada * i) < t.width - 20; i++) {
+        final v = cada * i, x = l.x(v);
         c.drawRect(Rect.fromLTWH(x, l.y(1), 1, l.alto), Paint()..color = Tono.apagado);
         _letra(c, v < 1 ? '${(v * 1000).round()} ms' : '${v.toStringAsFixed(1).replaceFirst('.', ',')} s', Offset(x, t.height - 12), Tono.suave);
       }
-    }
-    // El relleno, en columnas y escalones como en los juegos de 8 bits
-    final piso = l.y(0);
-    for (var x = _Lugar.margen; x < fin; x += 6) {
-      var v = curvaEn(p, l.tiempo(x + 3));
-      if (enEscalones) v = (v * 15).round() / 15;
-      c.drawRect(Rect.fromLTRB(x, min(piso, l.y(v)), min(x + 5, fin), max(piso, l.y(v))), tinta(Tono.rojo));
     }
     final linea = Path()..moveTo(l.x(0), l.y(p[0][1]));
     for (var i = 1; i < p.length; i++) {
@@ -515,6 +543,13 @@ class _DibujoDeCurva extends CustomPainter {
         linea.lineTo(l.x(tiempos[i - 1] + p[i][0] * k / 24), l.y(a + (b - a) * _combar(k / 24, p[i][2])));
       }
     }
+    c.drawPath(
+      Path.from(linea)
+        ..lineTo(fin, l.y(0))
+        ..lineTo(l.x(0), l.y(0))
+        ..close(),
+      relleno(l.y(1), l.y(0), opaco),
+    );
     if (sus case final k?) {
       // Acá espera mientras dure la nota
       final x = l.x(tiempos[k]);

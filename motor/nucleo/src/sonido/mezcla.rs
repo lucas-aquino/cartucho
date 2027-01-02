@@ -20,6 +20,8 @@ pub struct Mezcla {
     voces: Vec<Voz>,
     limitador: Limitador,
     ecualizadores: [Ecualizador; MAX_CANALES],
+    /// Los de cada oscilador
+    de_osc: [[Ecualizador; 3]; MAX_CANALES],
     ahora: [Salida; MAX_CANALES],
     meta: [Salida; MAX_CANALES],
     master: f32,
@@ -37,6 +39,7 @@ impl Mezcla {
             voces: vec![Voz::LIBRE; VOCES],
             limitador: Limitador::nuevo(hz),
             ecualizadores: Default::default(),
+            de_osc: Default::default(),
             ahora: Default::default(),
             meta: Default::default(),
             master: 0.,
@@ -55,6 +58,11 @@ impl Mezcla {
         }
         for (e, c) in self.ecualizadores.iter_mut().zip(canales) {
             e.ajustar(&c.bandas, self.hz);
+        }
+        for (l, c) in self.de_osc.iter_mut().zip(canales) {
+            for (e, o) in l.iter_mut().zip(&c.osciladores) {
+                e.ajustar(&o.bandas, self.hz);
+            }
         }
         self.meta_master = (master * 1.2) as f32;
         if de_golpe {
@@ -97,7 +105,7 @@ impl Mezcla {
 
     pub fn callar(&mut self) {
         self.voces.iter_mut().for_each(|v| v.viva = false);
-        self.ecualizadores.iter_mut().for_each(Ecualizador::callar);
+        self.ecualizadores.iter_mut().chain(self.de_osc.iter_mut().flatten()).for_each(Ecualizador::callar);
         self.reloj = None;
     }
 
@@ -118,9 +126,25 @@ impl Mezcla {
         for c in 0..MAX_CANALES {
             let mut mono = [0f32; BLOQUE];
             let mut hay = false;
+            let mut propios = [[0f32; BLOQUE]; 3];
+            let mut aparte = [None, None, None];
+            for ((a, p), e) in aparte.iter_mut().zip(&mut propios).zip(&self.de_osc[c]) {
+                if e.actua() {
+                    *a = Some(&mut p[..n]);
+                    hay |= e.resuena();
+                }
+            }
             for v in self.voces.iter_mut().filter(|v| v.viva && v.canal == c) {
-                v.sumar(&self.tablas, desde, &mut mono[..n], self.hz);
+                v.sumar(&self.tablas, desde, &mut mono[..n], &mut aparte, self.hz);
                 hay = true;
+            }
+            if hay {
+                for (a, e) in aparte.iter_mut().zip(&mut self.de_osc[c]) {
+                    if let Some(a) = a {
+                        e.procesar(a);
+                        mono.iter_mut().zip(a.iter()).for_each(|(m, x)| *m += x);
+                    }
+                }
             }
             let (s, m) = (&mut self.ahora[c], self.meta[c]);
             if hay || self.ecualizadores[c].resuena() {

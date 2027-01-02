@@ -13,7 +13,7 @@ fn sin_lo_nuevo(mut v: Value) -> Value {
             assert!(c.as_object_mut().unwrap().remove(k).is_some());
         }
         for o in c["osc"].as_array_mut().unwrap() {
-            for k in ["uni", "det", "delay", "hold", "ca", "cd", "cr"] {
+            for k in ["uni", "det", "delay", "hold", "ca", "cd", "cr", "eq"] {
                 assert!(o.as_object_mut().unwrap().remove(k).is_some());
             }
         }

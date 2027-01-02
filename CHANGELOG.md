@@ -7,7 +7,7 @@
 - Envelopes que se dibujan, en la app: delay, attack, hold, decay, sustain y release, con cada tramo curvado a gusto. Hay uno por oscilador y otro por instrumento, que mueve a la vez el tono, el volumen, el pulso, la apertura y el LFO de los osciladores que se elijan.
 - Un LFO por instrumento (tono, volumen o ancho de pulso), con la forma que se le dibuje en media onda, para los osciladores que se elijan.
 - Una onda nueva, la sinusoidal, y perillas redondas en el instrumento.
-- Ecualizador de 3 bandas: cada una con su frecuencia, su ganancia, su ancho y su tipo (cortes, graves, campana, agudos y muesca).
+- Ecualizador de 3 bandas, uno por oscilador y otro para todo el instrumento: cada banda con su frecuencia, su ganancia, su ancho y su tipo (cortes, graves, campana, agudos y muesca).
 - Legato con deslizamiento y hasta 8 voces por oscilador. Los proyectos de antes suenan igual.
 - Un pianito de una octava debajo del instrumento, para probarlo; también con varios dedos y con el teclado de la computadora.
 

@@ -216,6 +216,8 @@ pub struct Oscilador {
     pub fino: f64,
     /// Cómo cambia el volumen durante la nota
     pub envolvente: Envolvente,
+    /// Su ecualizador. Después viene el de todo el instrumento
+    pub bandas: Bandas,
     pub barrido: f64,
     pub vibrato: f64,
     pub arpegio: Arpegio,
@@ -417,6 +419,7 @@ fn leer_osciladores(c: &Value) -> [Oscilador; 3] {
             semitonos: redondear(numero(campo(x, "semi"), -24., 24., 0.)),
             fino: redondear(numero(campo(x, "fine"), -50., 50., 0.)),
             envolvente,
+            bandas: leer_bandas(campo(x, "eq")),
             barrido: n("slide", -36., 36., 0.),
             vibrato: n("vib", 0., 1., 0.),
             arpegio: o("arp").as_str().and_then(Arpegio::de).unwrap_or(Arpegio::Ninguno),
@@ -479,6 +482,10 @@ fn leer_modulacion(x: &Value) -> Modulacion {
     }
 }
 
+fn escribir_bandas(l: &Bandas) -> Value {
+    let n = numero_json;
+    l.iter().map(|b| json!({"type": b.tipo.clave(), "hz": n(b.hz), "db": n(b.db), "q": n(b.q)})).collect()
+}
 fn leer_bandas(x: &Value) -> Bandas {
     std::array::from_fn(|i| {
         let (d, x) = (BANDAS[i], lista(x).get(i).unwrap_or(&NADA));
@@ -690,6 +697,7 @@ impl Canal {
                     "slide": n(o.barrido), "vib": n(o.vibrato), "arp": o.arpegio.clave(),
                     "uni": o.voces, "det": n(o.apertura)});
                 junta(&mut v, o.envolvente);
+                v["eq"] = escribir_bandas(&o.bandas);
                 v
             })
             .collect();
@@ -698,8 +706,7 @@ impl Canal {
         let m = &self.modulacion;
         let mut modulacion = json!({"on": m.encendida, "osc": m.osciladores, "pitch": n(m.tono), "vol": n(m.volumen), "duty": n(m.pulso), "det": n(m.apertura), "lfo": n(m.lfo)});
         junta(&mut modulacion, m.envolvente);
-        let eq = self.bandas.map(|b| json!({"type": b.tipo.clave(), "hz": n(b.hz), "db": n(b.db), "q": n(b.q)}));
-        json!({"lfo": lfo, "mod": modulacion, "eq": eq, "legato": self.legato, "glide": n(self.deslizar),
+        json!({"lfo": lfo, "mod": modulacion, "eq": escribir_bandas(&self.bandas), "legato": self.legato, "glide": n(self.deslizar),
             "name": self.nombre, "osc": osc, "base": self.base, "pan": n(self.paneo), "vol": n(self.volumen), "mute": self.silencio, "solo": self.solo})
     }
 }

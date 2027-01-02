@@ -10,7 +10,7 @@ use crate::demos;
 use crate::proyecto::{
     nombre_de_patron, Arpegio, Bloque, Canal, Destino, Lfo, Modulacion, Nota, Onda, Oscilador, Patron, Proyecto, Tipo, BANDAS,
 };
-use crate::proyecto::{HZ_BANDA, MAX_DB, MAX_TONO, MAX_VOCES, Q_BANDA};
+use crate::proyecto::{Bandas, HZ_BANDA, MAX_DB, MAX_TONO, MAX_VOCES, Q_BANDA};
 use crate::proyecto::{MAX_BEATS, MAX_CANALES, MAX_PASOS, MAX_PATRONES, MAX_TRACKS, NOTA_MAX, NOTA_MIN};
 use crate::secuenciador::{canal_suena, es_melodia, largo, track_suena, vuelta, Que};
 use serde::{Deserialize, Serialize};
@@ -1080,6 +1080,7 @@ fn canal_nuevo(numero: usize) -> Canal {
         semitonos: 0.,
         fino: 0.,
         envolvente: Envolvente::VACIA,
+        bandas: BANDAS,
         barrido: 0.,
         vibrato: 0.,
         arpegio: Arpegio::Ninguno,
@@ -1122,6 +1123,21 @@ fn ajustar(o: &mut Oscilador, campo: &str, valor: &Value, otros: bool) -> R {
         _ if Envolvente::CAMPOS.contains(&campo) => {
             o.envolvente.poner(campo, n(f64::MIN, f64::MAX)?, false);
         }
+        _ => return ajustar_banda(&mut o.bandas, campo, valor),
+    }
+    Ok(())
+}
+
+/// Una banda de un ecualizador: "eq.1.hz"
+fn ajustar_banda(bandas: &mut Bandas, campo: &str, valor: &Value) -> R {
+    let n = |min: f64, max: f64| valor.as_f64().map(|v| v.clamp(min, max)).ok_or("valor");
+    let (i, que) = campo.strip_prefix("eq.").and_then(|x| x.split_once('.')).ok_or("campo")?;
+    let b = i.parse::<usize>().ok().and_then(|i| bandas.get_mut(i)).ok_or("campo")?;
+    match que {
+        "type" => b.tipo = valor.as_str().and_then(Tipo::de).ok_or("valor")?,
+        "hz" => b.hz = n(HZ_BANDA.0, HZ_BANDA.1)?,
+        "db" => b.db = n(-MAX_DB, MAX_DB)?,
+        "q" => b.q = n(Q_BANDA.0, Q_BANDA.1)?,
         _ => return Err("campo"),
     }
     Ok(())
@@ -1152,18 +1168,7 @@ fn ajustar_canal(c: &mut Canal, campo: &str, valor: &Value) -> R {
             let cuales = if campo.starts_with('l') { &mut c.lfo.osciladores } else { &mut c.modulacion.osciladores };
             *campo[8..].parse::<usize>().ok().and_then(|i| cuales.get_mut(i)).ok_or("campo")? = si?;
         }
-        _ => {
-            // Las bandas: "eq.1.hz"
-            let (i, que) = campo.strip_prefix("eq.").and_then(|x| x.split_once('.')).ok_or("campo")?;
-            let b = i.parse::<usize>().ok().and_then(|i| c.bandas.get_mut(i)).ok_or("campo")?;
-            match que {
-                "type" => b.tipo = clave.and_then(Tipo::de).ok_or("valor")?,
-                "hz" => b.hz = n(HZ_BANDA.0, HZ_BANDA.1)?,
-                "db" => b.db = n(-MAX_DB, MAX_DB)?,
-                "q" => b.q = n(Q_BANDA.0, Q_BANDA.1)?,
-                _ => return Err("campo"),
-            }
-        }
+        _ => return ajustar_banda(&mut c.bandas, campo, valor),
     }
     Ok(())
 }

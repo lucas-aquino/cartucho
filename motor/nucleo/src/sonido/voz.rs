@@ -263,10 +263,15 @@ impl Voz {
         self.n.inicio
     }
 
-    /// Suma su audio a `sal`, que empieza en la muestra `desde`
-    pub fn sumar(&mut self, t: &Tablas, desde: u64, sal: &mut [f32], hz_muestreo: f64) {
+    /// Suma su audio a `junto`, que empieza en la muestra `desde`. Los osciladores con su propio
+    /// ecualizador van a `aparte`.
+    pub fn sumar(&mut self, t: &Tablas, desde: u64, junto: &mut [f32], aparte: &mut [Option<&mut [f32]>; 3], hz_muestreo: f64) {
         self.viva = false;
         for o in self.osc.iter_mut().flatten() {
+            let sal: &mut [f32] = match &mut aparte[o.cual] {
+                Some(a) => a,
+                None => junto,
+            };
             let mut i = 0;
             while i < sal.len() && !o.listo {
                 let ahora = desde + i as u64;

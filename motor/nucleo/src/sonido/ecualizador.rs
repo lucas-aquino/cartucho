@@ -77,6 +77,10 @@ impl Ecualizador {
         self.bandas = *bandas;
     }
 
+    pub fn actua(&self) -> bool {
+        self.bandas.iter().any(actua)
+    }
+
     pub fn procesar(&mut self, a: &mut [f32]) {
         for (f, _) in self.filtros.iter_mut().zip(&self.bandas).filter(|x| actua(x.1)) {
             a.iter_mut().for_each(|x| *x = f.pasar(*x as f64) as f32);

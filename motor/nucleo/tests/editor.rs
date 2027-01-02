@@ -172,6 +172,11 @@ fn siempre_queda_un_oscilador_encendido() {
     o(&mut e, osc("hold", json!(0.5)));
     o(&mut e, osc("cd", json!(-7)));
     assert_eq!(o(&mut e, osc("hold", json!([]))).error, Some("valor"));
+    o(&mut e, osc("eq.1.hz", json!(300)));
+    o(&mut e, osc("eq.1.type", json!("lp")));
+    assert_eq!(o(&mut e, osc("eq.3.hz", json!(300))).error, Some("campo"));
+    let c = &e.proyecto().canales[3];
+    assert_eq!((c.osciladores[0].bandas[1].hz, c.osciladores[1].bandas[1].hz, c.bandas[1].hz), (300., 1000., 1000.));
     o(&mut e, osc("decay", json!(99)));
     assert_eq!(e.proyecto().canales[3].osciladores[0].envolvente.caida, 2.);
     let v = e.proyecto().canales[3].osciladores[0].envolvente;
@@ -234,7 +239,7 @@ fn aguanta_cualquier_orden() {
                 21 => json!({"orden":"quitar_track"}),
                 22 => json!({"orden":"deshacer"}),
                 23 => {
-                    json!({"orden":"oscilador","canal":b,"osc":d(4),"campo":(["hold","attack","sus","cr"][d(4) as usize]),"valor":p})
+                    json!({"orden":"oscilador","canal":b,"osc":d(4),"campo":(["hold", "eq.1.hz", "sus", "eq.2.db"][d(4) as usize]),"valor":p})
                 }
                 24 => json!({"orden":"sonido","canal":b,"campo":(["mod.hold","lfo.half"][d(2) as usize]),"valor":curva}),
                 25 => {

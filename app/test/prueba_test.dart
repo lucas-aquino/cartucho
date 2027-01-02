@@ -294,6 +294,26 @@ void main() {
     expect(c()['osc'][0]['uni'], greaterThan(1));
     expect(c()['osc'][1]['uni'], 1, reason: 'cada oscilador tiene lo suyo');
 
+    // La perilla se traba en el cero, y hay que seguir para salir
+    expect(c()['osc'][0]['fine'], 0);
+    await t.drag(perilla('Fino'), const Offset(0, -30), touchSlopY: 0);
+    await t.pump();
+    final num fino = c()['osc'][0]['fine'];
+    expect(fino, closeTo(10, 1));
+    await t.drag(perilla('Fino'), const Offset(0, 32), touchSlopY: 0);
+    await t.pump();
+    expect(c()['osc'][0]['fine'], 0, reason: 'se pasa unos puntos y sigue en el cero');
+
+    // El ecualizador del oscilador no es el del instrumento
+    await t.tap(find.bySemanticsLabel('Ecualizador del oscilador 1, apagado'));
+    await t.pump();
+    await t.drag(perilla('Ganancia'), const Offset(0, -60));
+    await t.pump();
+    expect(c()['osc'][0]['eq'][0]['db'], greaterThan(0));
+    expect((c()['osc'][1]['eq'][0]['db'], c()['eq'][0]['db']), (0, 0));
+    await t.tap(find.bySemanticsLabel('Ecualizador del oscilador 1, encendido'));
+    await t.pump();
+
     await t.tap(find.bySemanticsLabel('LFO, apagado'));
     await t.pump();
     expect(c()['lfo']['on'], false);
@@ -368,7 +388,8 @@ void main() {
     final env = t.getRect(find.bySemanticsLabel(RegExp('^Envelope 2\\. ')));
     expect(c()['mod']['cd'], .3);
     final num hold = c()['mod']['hold'];
-    final ventana = [.25, .5, 1, 2].firstWhere((v) => v >= (hold + .2) * 1.25);
+    await t.pumpAndSettle();
+    final ventana = max(.25, (hold + .2) * 1.25);
     await t.dragFrom(
       Offset(env.left + 14 + (env.width - 28) * (hold + .1) / ventana, env.top + 16 + (env.height - 42) * (1 - 1 / (1 + exp(1.2)))),
       const Offset(0, -40),
@@ -376,7 +397,7 @@ void main() {
     await t.pump();
     expect(c()['mod']['cd'], lessThan(.1));
     await t.drag(perilla('Volumen'), const Offset(50, 0));
-    await t.drag(perilla('Tono'), const Offset(-60, 0));
+    await t.drag(perilla('Tono'), const Offset(-110, 0));
     await t.pump();
     expect(c()['mod']['on'], true);
     expect(c()['mod']['vol'], greaterThan(0));

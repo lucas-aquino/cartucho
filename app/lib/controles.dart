@@ -150,10 +150,14 @@ class Knob extends StatefulWidget {
     required this.alMover,
     required this.alSoltar,
     this.activa = true,
+    this.trabas = const [],
   });
   final String nombre;
   final num valor;
   final double desde, hasta, salto;
+
+  /// Dónde se frena, además del cero y de las puntas
+  final List<double> trabas;
 
   /// Cómo se lee el valor
   final String Function(num) texto;
@@ -168,10 +172,13 @@ class Knob extends StatefulWidget {
 class _KnobState extends State<Knob> {
   /// Cuánto hay que deslizar para ir de una punta a la otra
   static const _recorrido = 200.0;
+
+  /// Cuánto hay que seguir deslizando para salir de una traba
+  static const _freno = 20.0;
   int? _dedo;
   bool _movio = false;
 
-  /// Por dónde va el dedo, sin redondear
+  /// Por dónde va el dedo
   double _va = 0;
 
   double get _valor => widget.valor.toDouble().clamp(widget.desde, widget.hasta);
@@ -180,12 +187,36 @@ class _KnobState extends State<Knob> {
   double _justo(double v) =>
       double.parse((widget.desde + ((v - widget.desde) / widget.salto).round() * widget.salto).clamp(widget.desde, widget.hasta).toStringAsFixed(4));
 
+  List<double> get _trabas {
+    final w = widget;
+    return {w.desde, if (w.desde < 0 && w.hasta > 0) 0.0, ...w.trabas, w.hasta}.toList()..sort();
+  }
+
+  /// Dónde está el dedo para un valor. En una traba, en el medio del freno
+  double _lugar(double v) {
+    final l = _trabas, antes = l.where((x) => x < v - widget.salto / 2).length;
+    final traba = antes < l.length && (l[antes] - v).abs() <= widget.salto / 2;
+    return (v - widget.desde) / (widget.hasta - widget.desde) * _recorrido + antes * _freno + (traba ? _freno / 2 : 0);
+  }
+
+  double _valorEn(double lugar) {
+    var frenos = 0.0;
+    double de(double x) => (x - widget.desde) / (widget.hasta - widget.desde) * _recorrido;
+    for (final x in _trabas) {
+      if (lugar < de(x) + frenos) break;
+      if (lugar <= de(x) + frenos + _freno) return x;
+      frenos += _freno;
+    }
+    return _justo(widget.desde + (lugar - frenos) / _recorrido * (widget.hasta - widget.desde));
+  }
+
   void _mover(PointerMoveEvent t) {
     if (t.pointer != _dedo) return;
-    _va = (_va + (t.delta.dx - t.delta.dy) / _recorrido * (widget.hasta - widget.desde)).clamp(widget.desde, widget.hasta);
-    final v = _justo(_va);
-    if (v == _justo(_valor)) return;
+    _va = (_va + t.delta.dx - t.delta.dy).clamp(0, _recorrido + _trabas.length * _freno);
+    final v = _valorEn(_va);
+    if ((v - _valor).abs() < widget.salto / 2) return;
     _movio = true;
+    if (_trabas.contains(v)) HapticFeedback.selectionClick();
     widget.alMover(v);
   }
 
@@ -225,7 +256,7 @@ class _KnobState extends State<Knob> {
             behavior: HitTestBehavior.opaque,
             onPointerDown: (t) {
               if (!w.activa || _dedo != null || t.buttons != kPrimaryButton) return;
-              _va = _valor;
+              _va = _lugar(_valor);
               setState(() => _dedo = t.pointer);
             },
             onPointerMove: _mover,
