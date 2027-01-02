@@ -254,7 +254,10 @@ void main() {
     await t.pump();
     await t.tap(find.byTooltip('Oscilador 3 encendido'));
     await t.pump();
-    await t.tap(find.byTooltip('Sierra'));
+    await t.tap(find.byType(DropdownButton<String>).first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Sierra').last);
+    await t.pumpAndSettle();
     await t.pump();
     expect((e.proyecto['ch'][canal]['osc'][2]['on'], e.proyecto['ch'][canal]['osc'][2]['wave']), (true, 'saw'));
     expect(e.proyecto['ch'][canal]['osc'][0]['wave'], isNot('saw'));
@@ -284,7 +287,7 @@ void main() {
     await t.tap(find.byTooltip('Channel rack'));
     await t.pump();
     dynamic c() => e.proyecto['ch'][4];
-    Finder perilla(String n) => find.descendant(of: find.widgetWithText(Perilla, n), matching: find.byType(Slider));
+    Finder perilla(String n) => find.widgetWithText(Knob, n);
 
     await t.drag(perilla('Voces'), const Offset(60, 0));
     await t.pump();
@@ -296,22 +299,28 @@ void main() {
     expect(c()['lfo']['on'], false);
     await t.tap(find.byTooltip('LFO encendido'));
     await t.pump();
-    // La forma se dibuja: el pico de la senoidal, a la mitad de la altura
-    final forma = t.getRect(find.bySemanticsLabel(RegExp('Forma del LFO')));
+    // Se dibuja media onda: el pico de la senoidal, a la mitad de la altura
+    final forma = t.getRect(find.bySemanticsLabel(RegExp('Media onda del LFO')));
     double pasos(num v) => forma.left + 14 + (forma.width - 28) * v;
-    await t.dragFrom(Offset(pasos(.25), forma.top + 16), Offset(0, (forma.height - 32) / 2));
+    await t.dragFrom(Offset(pasos(.5), forma.top + 16), Offset(0, (forma.height - 32) / 2));
     await t.pump();
     expect(c()['lfo']['on'], true);
-    expect(c()['lfo']['shape']['p'][1][1], closeTo(.5, .06));
-    // Un toque agrega un punto, y la vuelta sigue midiendo lo mismo
-    await t.tapAt(Offset(pasos(.87), forma.top + 30));
+    expect(c()['lfo']['half']['p'][1][1], closeTo(.5, .06));
+    // Un toque agrega un punto, y la media vuelta sigue midiendo lo mismo
+    await t.tapAt(Offset(pasos(.8), forma.top + 20));
     await t.pump();
-    final puntos = c()['lfo']['shape']['p'] as List;
-    expect(puntos.length, 6);
+    final puntos = c()['lfo']['half']['p'] as List;
+    expect(puntos.length, 4);
     expect(puntos.fold<num>(0, (s, p) => s + p[0]), closeTo(1, 1e-9));
     await t.tap(find.byTooltip('Eliminar punto'));
     await t.pump();
-    expect(c()['lfo']['shape']['p'].length, 5);
+    expect(c()['lfo']['half']['p'].length, 3);
+    // Solo se eligen los osciladores encendidos
+    expect([for (final o in c()['osc']) o['on']], [true, true, false]);
+    await t.tap(find.bySemanticsLabel('Mueve el oscilador 2'));
+    await t.tap(find.bySemanticsLabel('Mueve el oscilador 3'));
+    await t.pump();
+    expect(c()['lfo']['osc'], [true, false, true]);
     await t.tap(find.text('Pulso'));
     await t.pump();
     expect(c()['lfo']['dest'], 'duty');
@@ -346,6 +355,26 @@ void main() {
     await t.pump();
     await t.tap(find.byTooltip('Envelope 2 encendido'));
     await t.pump();
+    await t.tap(find.bySemanticsLabel('Mueve el oscilador 1'));
+    await t.pump();
+    expect(c()['mod']['osc'], [false, true, true]);
+    await t.tap(find.bySemanticsLabel('Mueve el oscilador 1'));
+    await t.pump();
+    expect(c()['mod']['osc'], [true, true, true]);
+    await t.drag(perilla('Hold'), const Offset(0, -60));
+    await t.pump();
+    expect(c()['mod']['hold'], greaterThan(.1));
+    // El círculo del medio comba el tramo
+    final env = t.getRect(find.bySemanticsLabel(RegExp('^Envelope 2\\. ')));
+    expect(c()['mod']['cd'], .3);
+    final num hold = c()['mod']['hold'];
+    final ventana = [.25, .5, 1, 2].firstWhere((v) => v >= (hold + .2) * 1.25);
+    await t.dragFrom(
+      Offset(env.left + 14 + (env.width - 28) * (hold + .1) / ventana, env.top + 16 + (env.height - 42) * (1 - 1 / (1 + exp(1.2)))),
+      const Offset(0, -40),
+    );
+    await t.pump();
+    expect(c()['mod']['cd'], lessThan(.1));
     await t.drag(perilla('Volumen'), const Offset(50, 0));
     await t.drag(perilla('Tono'), const Offset(-60, 0));
     await t.pump();

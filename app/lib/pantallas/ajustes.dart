@@ -233,15 +233,15 @@ const _ayuda = [
   ('Voces', 'suma copias del oscilador apenas desafinadas, para un sonido más ancho. Apertura es cuánto se desafinan.'),
   (
     'LFO',
-    'un movimiento que se repite, con la forma que le dibujes: sube y baja el tono o el volumen, o cambia el ancho del pulso. Entrada es cuánto tarda en aparecer.',
+    'un movimiento que se repite, con la forma que le dibujes: haces media onda y la otra mitad sale igual, dada vuelta. Un toque '
+        'agrega un punto. Mueve el tono, el volumen o el ancho del pulso. Entrada es cuánto tarda en aparecer.',
   ),
   ('EQ', 'arrastra cada banda a lo ancho para elegir la frecuencia y a lo alto para subirla o bajarla. En los cortes, lo alto es la resonancia.'),
   ('Legato', 'las notas pegadas se unen sin volver a atacar. Deslizar es cuánto tarda en llegar de una nota a la otra.'),
   (
     'Envelope',
-    'arrastra los puntos, toca un lugar vacío para agregar otro y mueve los círculos del medio para combar cada tramo. En el punto S la nota '
-        'espera hasta que la sueltas; sin él, suena un golpe. El de la pestaña ENV mueve varias cosas a la vez, cada una con su cantidad: en '
-        'negativo van al revés.',
+    'arrastra los puntos o usa las perillas, y mueve los círculos del medio para curvar cada tramo. Con Sustain en 0 suena un golpe. El de la '
+        'pestaña ENV mueve varias cosas a la vez en los osciladores que elijas; en negativo van al revés.',
   ),
   ('Teclado', 'espacio toca o para; Z a M y Q a U tocan el instrumento elegido.'),
 ];

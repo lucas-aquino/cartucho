@@ -124,7 +124,18 @@ class Renglon extends StatelessWidget {
 
 /// Una lista para elegir una cosa.
 class Desplegable<T> extends StatelessWidget {
-  const Desplegable({super.key, required this.etiqueta, required this.valor, required this.opciones, required this.alElegir, this.alto = 52});
+  const Desplegable({
+    super.key,
+    required this.etiqueta,
+    required this.valor,
+    required this.opciones,
+    required this.alElegir,
+    this.alto = 52,
+    this.dibujo,
+  });
+
+  /// Lo que va al lado del nombre de cada opción
+  final Widget Function(T)? dibujo;
   final double alto;
   final String etiqueta;
   final T valor;
@@ -152,7 +163,13 @@ class Desplegable<T> extends StatelessWidget {
             for (final MapEntry(key: k, value: n) in opciones.entries)
               DropdownMenuItem(
                 value: k,
-                child: Text(n, overflow: TextOverflow.ellipsis),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    ?dibujo?.call(k),
+                    Expanded(child: Text(n, overflow: TextOverflow.ellipsis)),
+                  ],
+                ),
               ),
           ],
           onChanged: (v) => alElegir(v as T),

@@ -136,23 +136,187 @@ class Perilla extends StatelessWidget {
   );
 }
 
-/// Varias perillas en columnas, según el ancho que haya.
-class Perillas extends StatelessWidget {
-  const Perillas({super.key, required this.children, this.minimo});
+/// Una perilla redonda. Se agarra de toda su casilla, no solo del dibujo, y se mueve deslizando el dedo
+/// hacia arriba o a la derecha para subir.
+class Knob extends StatefulWidget {
+  const Knob({
+    super.key,
+    required this.nombre,
+    required this.valor,
+    required this.desde,
+    required this.hasta,
+    required this.salto,
+    required this.texto,
+    required this.alMover,
+    required this.alSoltar,
+    this.activa = true,
+  });
+  final String nombre;
+  final num valor;
+  final double desde, hasta, salto;
 
-  /// Cuántas columnas, como poco. Tres entran si los nombres son cortos
-  final int? minimo;
+  /// Cómo se lee el valor
+  final String Function(num) texto;
+  final ValueChanged<double> alMover;
+  final VoidCallback alSoltar;
+  final bool activa;
+
+  @override
+  State<Knob> createState() => _KnobState();
+}
+
+class _KnobState extends State<Knob> {
+  /// Cuánto hay que deslizar para ir de una punta a la otra
+  static const _recorrido = 200.0;
+  int? _dedo;
+  bool _movio = false;
+
+  /// Por dónde va el dedo, sin redondear
+  double _va = 0;
+
+  double get _valor => widget.valor.toDouble().clamp(widget.desde, widget.hasta);
+
+  /// Al salto más cercano, sin los decimales de más que deja la cuenta
+  double _justo(double v) =>
+      double.parse((widget.desde + ((v - widget.desde) / widget.salto).round() * widget.salto).clamp(widget.desde, widget.hasta).toStringAsFixed(4));
+
+  void _mover(PointerMoveEvent t) {
+    if (t.pointer != _dedo) return;
+    _va = (_va + (t.delta.dx - t.delta.dy) / _recorrido * (widget.hasta - widget.desde)).clamp(widget.desde, widget.hasta);
+    final v = _justo(_va);
+    if (v == _justo(_valor)) return;
+    _movio = true;
+    widget.alMover(v);
+  }
+
+  void _soltar(PointerEvent t) {
+    if (t.pointer != _dedo) return;
+    setState(() => _dedo = null);
+    if (_movio) widget.alSoltar();
+    _movio = false;
+  }
+
+  void _de(int pasos) {
+    widget.alMover(_justo(_valor + pasos * widget.salto));
+    widget.alSoltar();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget, si = _dedo != null;
+    String leer(int pasos) => w.texto(_justo(_valor + pasos * w.salto));
+    return Semantics(
+      slider: true,
+      enabled: w.activa,
+      label: w.nombre,
+      value: w.texto(w.valor),
+      increasedValue: leer(1),
+      decreasedValue: leer(-1),
+      onIncrease: w.activa ? () => _de(1) : null,
+      onDecrease: w.activa ? () => _de(-1) : null,
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: w.activa ? 1 : .4,
+        child: RawGestureDetector(
+          gestures: {
+            Agarre: GestureRecognizerFactoryWithHandlers<Agarre>(() => Agarre(vale: (_) => widget.activa), (a) => a.vale = (_) => widget.activa),
+          },
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (t) {
+              if (!w.activa || _dedo != null || t.buttons != kPrimaryButton) return;
+              _va = _valor;
+              setState(() => _dedo = t.pointer);
+            },
+            onPointerMove: _mover,
+            onPointerUp: _soltar,
+            onPointerCancel: _soltar,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Arriba, para que no lo tape el dedo
+                Text(
+                  w.texto(w.valor),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: si ? Tono.dorado : Tono.crema),
+                ),
+                const SizedBox(height: 2),
+                CustomPaint(
+                  size: const Size(56, 52),
+                  painter: _DibujoDeKnob(
+                    (_valor - w.desde) / (w.hasta - w.desde),
+                    // Los que tienen negativos se llenan desde el cero
+                    w.desde < 0 && w.hasta > 0 ? -w.desde / (w.hasta - w.desde) : 0,
+                    si,
+                  ),
+                ),
+                Text(
+                  w.nombre,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
+                  style: const TextStyle(fontSize: 13, color: Tono.suave),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DibujoDeKnob extends CustomPainter {
+  _DibujoDeKnob(this.v, this.cero, this.agarrada);
+  final double v, cero;
+  final bool agarrada;
+
+  @override
+  void paint(Canvas c, Size t) {
+    // De las 7 a las 5, como un reloj
+    const empieza = pi * .75, vuelta = pi * 1.5;
+    final m = Offset(t.width / 2, 28), aro = Rect.fromCircle(center: m, radius: 23);
+    Paint linea(Color x) => Paint()
+      ..color = x
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 4;
+    c.drawArc(aro, empieza, vuelta, false, linea(Tono.apagado));
+    if ((v - cero).abs() > .001) c.drawArc(aro, empieza + vuelta * cero, vuelta * (v - cero), false, linea(Tono.rojo));
+    c.drawCircle(m, 17, Paint()..color = agarrada ? Tono.borde : Tono.panel);
+    c.drawCircle(
+      m,
+      17,
+      Paint()
+        ..color = Tono.borde
+        ..style = PaintingStyle.stroke,
+    );
+    final hacia = Offset.fromDirection(empieza + vuelta * v);
+    c.drawLine(m + hacia * 6, m + hacia * 14, linea(agarrada ? Tono.crema : Tono.dorado)..strokeWidth = 3.5);
+  }
+
+  @override
+  bool shouldRepaint(_DibujoDeKnob v) => true;
+}
+
+/// Varias perillas repartidas a lo ancho, en los renglones que hagan falta.
+class Knobs extends StatelessWidget {
+  const Knobs({super.key, required this.children});
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, caja) {
-      final columnas = max(minimo ?? (children.length == 3 ? 3 : 2), min(children.length, caja.maxWidth ~/ 170)),
-          ancho = (caja.maxWidth - (columnas - 1) * 14) / columnas;
+      final n = children.length, entran = max(1, caja.maxWidth ~/ 66);
+      // Renglones parejos: seis en tres y tres, no en cinco y una
+      final columnas = (n / (n / entran).ceil()).ceil();
+      final ancho = min(120.0, (caja.maxWidth / columnas).floorToDouble());
       return Wrap(
-        spacing: 14,
-        runSpacing: 4,
-        children: [for (final c in children) SizedBox(width: ancho.floorToDouble(), child: c)],
+        alignment: WrapAlignment.center,
+        runSpacing: 8,
+        children: [for (final c in children) SizedBox(width: ancho, child: c)],
       );
     },
   );

@@ -1,6 +1,6 @@
 //! El LFO, las voces por oscilador, el ecualizador y el legato, escuchando lo que sale.
 
-use cartucho_nucleo::curva::Curva;
+use cartucho_nucleo::curva::{Curva, Envolvente};
 use cartucho_nucleo::proyecto::{Canal, Destino, Onda, Tipo};
 use cartucho_nucleo::{Motor, Proyecto, Que};
 use serde_json::json;
@@ -144,7 +144,7 @@ fn el_lfo_mueve_el_tono_el_volumen_y_el_pulso() {
         tocar(
             &proyecto(&[(0, 69, 16)], 0., |c| {
                 c.lfo.encendido = true;
-                (c.lfo.destino, c.lfo.forma, c.lfo.velocidad, c.lfo.cantidad) = (destino, Curva::onda(forma).unwrap(), 2., 1.);
+                (c.lfo.destino, c.lfo.forma, c.lfo.velocidad, c.lfo.cantidad) = (destino, Curva::media(forma).unwrap(), 2., 1.);
             }),
             1.5,
         )
@@ -219,7 +219,7 @@ fn la_segunda_envolvente_mueve_varias_cosas_a_la_vez() {
         &proyecto(&[(0, 57, 16)], 0., |c| {
             let m = &mut c.modulacion;
             // Un segundo arriba y el resto abajo
-            m.curva = Curva::nueva(&[(0., 1., 0.), (1., 1., 0.), (0., 0., 0.), (0.1, 0., 0.)], None);
+            m.envolvente = Envolvente { espera: 1., caida: 0.03, sostenido: 0., ..Envolvente::VACIA };
             (m.encendida, m.tono, m.volumen) = (true, 12., 0.5);
         }),
         1.9,
@@ -231,16 +231,56 @@ fn la_segunda_envolvente_mueve_varias_cosas_a_la_vez() {
 }
 
 #[test]
-fn la_envolvente_puede_tener_cualquier_forma() {
-    // Dos golpes en una sola nota, y se sostiene en silencio
-    let a_ = tocar(
+fn el_lfo_y_la_segunda_envolvente_mueven_solo_los_osciladores_elegidos() {
+    // El primero, apagado para la modulación, suena parejo
+    let con = |cual: usize, lfo: bool| {
+        tocar(
+            &proyecto(&[(0, 57, 16)], 0., |c| {
+                let mut cuales = [false; 3];
+                cuales[cual] = true;
+                (c.lfo.encendido, c.lfo.osciladores, c.lfo.forma, c.lfo.velocidad, c.lfo.cantidad) =
+                    (lfo, cuales, Curva::media("sq").unwrap(), 0.5, 1.);
+                (c.modulacion.encendida, c.modulacion.osciladores, c.modulacion.tono) = (!lfo, cuales, 12.);
+                c.modulacion.envolvente = Envolvente { espera: 2., ..Envolvente::VACIA };
+            }),
+            0.9,
+        )
+    };
+    for lfo in [true, false] {
+        cerca(tono(&con(0, lfo)[en(0.1)..]), 440.);
+        cerca(tono(&con(1, lfo)[en(0.1)..]), 220.);
+    }
+}
+
+#[test]
+fn el_retardo_y_la_espera_se_oyen() {
+    let a = tocar(
         &proyecto(&[(0, 69, 16)], 0., |c| {
-            let l = [(0., 1., 0.), (0.2, 0., 0.), (0.2, 0., 0.), (0., 1., 0.), (0.2, 0., 0.), (0.1, 0., 0.)];
-            c.osciladores[0].poner_envolvente(Curva::nueva(&l, Some(4)));
+            let e = &mut c.osciladores[0].envolvente;
+            (e.retardo, e.espera, e.sostenido) = (0.3, 0.3, 0.);
         }),
         1.,
     );
-    let n = |a, b| nivel(&a_[en(a)..en(b)]);
-    assert!(n(0.02, 0.08) > 0.02 && n(0.42, 0.48) > 0.02);
-    assert!(n(0.25, 0.38) < 1e-4 && n(0.7, 0.95) < 1e-4);
+    let n = |x, y| nivel(&a[en(x)..en(y)]);
+    assert!(n(0., 0.28) < 1e-4 && n(0.32, 0.55) > 0.02 && n(0.7, 1.) < 1e-4);
+}
+
+#[test]
+fn la_senoidal_es_pura() {
+    let a = tocar(&proyecto(&[(0, 69, 16)], 0., |c| c.osciladores[0].onda = Onda::Senoidal), 1.);
+    let a = &a[en(0.2)..en(0.7)];
+    cerca(tono(a), 440.);
+    // Cuánto hay en cada múltiplo
+    let armonico = |k: f64| {
+        let (mut s, mut c) = (0., 0.);
+        for (i, x) in a.iter().enumerate() {
+            let w = std::f64::consts::TAU * 440. * k * i as f64 / HZ as f64;
+            s += *x as f64 * w.sin();
+            c += *x as f64 * w.cos();
+        }
+        s.hypot(c)
+    };
+    for k in [2., 3., 5.] {
+        assert!(armonico(k) < armonico(1.) * 0.005, "{k}");
+    }
 }

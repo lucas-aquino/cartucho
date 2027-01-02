@@ -1,7 +1,7 @@
 //! Una nota sonando, con sus tres osciladores.
 
 use super::ondas::{leer_bits, leer_ciclo, Tablas, MUESTRAS_POR_BIT};
-use crate::curva::Curva;
+use crate::curva::{Curva, Envolvente};
 use crate::proyecto::{redondear, Canal, Destino, Lfo, Modulacion, Onda, Oscilador, MAX_VOCES};
 
 /// La envolvente, el arpegio y el vibrato avanzan a 60 cuadros por segundo, como en las consolas
@@ -42,6 +42,8 @@ pub struct Pedido<'a> {
 #[derive(Clone, Copy)]
 struct Osc {
     o: Oscilador,
+    /// Cuál de los tres es
+    cual: usize,
     dura: f64,
     cuadro: usize,
     /// Muestra en la que termina el cuadro actual
@@ -96,10 +98,7 @@ impl Nota {
     /// De -1 a 1, ya con su cantidad
     fn lfo_en(&self, s: f64) -> f64 {
         let l = &self.lfo;
-        if !l.encendido {
-            return 0.;
-        }
-        let v = l.forma.en((s * l.velocidad).fract()) * 2. - 1.;
+        let v = l.forma.vuelta((s * l.velocidad).fract());
         v * if s < l.entrada { s / l.entrada } else { 1. }
     }
 }
@@ -114,8 +113,25 @@ impl Voz {
             fuerza: 0.,
             inicio: 0.,
             suelta: 0.,
-            lfo: Lfo { encendido: false, forma: Curva::VACIA, destino: Destino::Tono, velocidad: 1., cantidad: 0., entrada: 0. },
-            modulacion: Modulacion { encendida: false, curva: Curva::VACIA, tono: 0., volumen: 0., pulso: 0., apertura: 0., lfo: 0. },
+            lfo: Lfo {
+                encendido: false,
+                forma: Curva::VACIA,
+                osciladores: [false; 3],
+                destino: Destino::Tono,
+                velocidad: 1.,
+                cantidad: 0.,
+                entrada: 0.,
+            },
+            modulacion: Modulacion {
+                encendida: false,
+                envolvente: Envolvente::VACIA,
+                osciladores: [false; 3],
+                tono: 0.,
+                volumen: 0.,
+                pulso: 0.,
+                apertura: 0.,
+                lfo: 0.,
+            },
             viene: 0.,
             cambio: 0.,
             deslizar: 0.,
@@ -126,9 +142,12 @@ impl Voz {
     };
 
     pub fn nueva(p: &Pedido, hz_muestreo: f64) -> Voz {
+        let mut cual = 0;
         let osc = p.sonido.osciladores.map(|o| {
+            cual += 1;
             suena(&o).then(|| Osc {
                 o,
+                cual: cual - 1,
                 dura: o.envolvente.dura(p.suelta),
                 cuadro: 0,
                 hasta: 0,
@@ -314,13 +333,14 @@ impl Osc {
         let arp = o.arpegio.semitonos();
         let vibrato = if s > 0.15 { o.vibrato * 0.6 * ((s - 0.15) * 38.).sin() } else { 0. };
         let mut p = n.tono_en(s) + o.semitonos + o.fino / 100. + arp[(cuadro / 2) % arp.len()] + o.barrido * (-s / 0.035).exp() + vibrato;
-        let m = Some(&n.modulacion).filter(|m| m.encendida);
-        let curva = m.map_or(0., |m| m.curva.con_nota(s, n.suelta));
+        let m = Some(&n.modulacion).filter(|m| m.encendida && m.osciladores[self.cual]);
+        let curva = m.map_or(0., |m| m.envolvente.con_nota(s, n.suelta));
         // Con cantidad 1 sigue a la curva y con -1 va al revés; en el medio, se nota menos
         let sigue = |cuanto: f64| if cuanto < 0. { 1. + cuanto * curva } else { 1. - cuanto * (1. - curva) };
-        let (lfo, cantidad) = (n.lfo_en(s), n.lfo.cantidad * m.map_or(1., |m| sigue(m.lfo)));
+        let con_lfo = n.lfo.encendido && n.lfo.osciladores[self.cual];
+        let (lfo, cantidad) = (if con_lfo { n.lfo_en(s) } else { 0. }, n.lfo.cantidad * m.map_or(1., |m| sigue(m.lfo)));
         // Cuánto baja, de 0 a 1
-        let baja = if n.lfo.encendido { cantidad * (1. - lfo) / 2. } else { 0. };
+        let baja = if con_lfo { cantidad * (1. - lfo) / 2. } else { 0. };
         let mut nivel = 1.;
         let mut pulso = 0.;
         let mut apertura = o.apertura;
@@ -346,11 +366,8 @@ impl Osc {
                 _ => hz(p).min(18000.) / hz_muestreo,
             };
         }
-        // En el ataque se toma el final del cuadro: si no, el primero sería mudo
-        let ataque = o.envolvente.ataque();
-        let en = if s < ataque { ataque.min(s + 1. / CUADROS) } else { s };
         // 4 bits: 15 niveles más el silencio
-        let nivel = redondear(o.envolvente.con_nota(en, n.suelta) * n.fuerza * nivel * 15.) / 15. * 0.5 * o.volumen;
+        let nivel = redondear(o.envolvente.con_cuadro(s, 1. / CUADROS, n.suelta) * n.fuerza * nivel * 15.) / 15. * 0.5 * o.volumen;
         // Más voces, igual de fuerte
         self.nivel = (nivel / (o.voces as f64).sqrt()) as f32;
         self.cuadro = cuadro;

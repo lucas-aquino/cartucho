@@ -46,7 +46,7 @@ fn lfsr(toma: u32, n: usize) -> Vec<f32> {
 
 impl Default for Tablas {
     fn default() -> Self {
-        let mut ciclos = Vec::with_capacity(5 * ARMONICOS);
+        let mut ciclos = Vec::with_capacity(5 * ARMONICOS + 1);
         for onda in 0..5 {
             let mut suma = vec![0f64; TAM];
             for k in 1..=ARMONICOS {
@@ -66,6 +66,8 @@ impl Default for Tablas {
                 ciclos.push(suma.iter().chain(&suma[..1]).map(|v| *v as f32).collect());
             }
         }
+        // La senoidal es lisa: con 32 escalones chillaría. No tiene armónicos que sacar
+        ciclos.push((0..=TAM).map(|i| (2. * PI * (i % TAM) as f64 / TAM as f64).sin() as f32).collect());
         Tablas { ciclos, ruido: lfsr(1, 32767), metal: lfsr(6, 93) }
     }
 }
@@ -73,6 +75,9 @@ impl Default for Tablas {
 impl Tablas {
     /// La tabla de una onda con tono. `paso` es qué parte del ciclo avanza por muestra.
     pub(super) fn ciclo(&self, onda: Onda, paso: f64) -> &[f32] {
+        if onda == Onda::Senoidal {
+            return &self.ciclos[5 * ARMONICOS];
+        }
         let k = ((0.5 / paso) as usize).clamp(1, ARMONICOS);
         &self.ciclos[onda as usize * ARMONICOS + k - 1]
     }

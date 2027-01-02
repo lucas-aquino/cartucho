@@ -13,7 +13,7 @@ fn sin_lo_nuevo(mut v: Value) -> Value {
             assert!(c.as_object_mut().unwrap().remove(k).is_some());
         }
         for o in c["osc"].as_array_mut().unwrap() {
-            for k in ["uni", "det", "env"] {
+            for k in ["uni", "det", "delay", "hold", "ca", "cd", "cr"] {
                 assert!(o.as_object_mut().unwrap().remove(k).is_some());
             }
         }
@@ -61,7 +61,15 @@ fn convierte_el_lfo_y_el_ecualizador_de_antes() {
     let c = json!({"osc": [], "lfo": {"on": true, "wave": "sq", "dest": "vol"}, "eq": [-6, 0, 3]});
     let p = Proyecto::de_valor(&json!({"v": 4, "ch": [c], "pats": [{"len": 16, "d": [[]]}]})).unwrap();
     let c = &p.canales[0];
-    assert_eq!((c.lfo.forma.en(0.2), c.lfo.forma.en(0.7)), (1., 0.));
+    assert_eq!((c.lfo.forma.vuelta(0.2), c.lfo.forma.vuelta(0.7)), (1., -1.));
     assert_eq!(c.bandas.map(|b| (b.hz, b.db)), [(250., -6.), (1000., 0.), (4000., 3.)]);
     assert_eq!(Proyecto::de_valor(&p.a_valor()).unwrap(), p);
+    // Y los de la segunda, con curvas de puntos
+    let puntos = json!({"p": [[0, 0, 0], [0.5, 1, 0], [0.3, 0.2, 0], [1, 0, 0]], "sus": 2});
+    let lfo = json!({"on": true, "shape": {"p": [[0, 1, 0], [0.5, 1, 0], [0, 0, 0], [0.5, 0, 0]]}});
+    let c = json!({"osc": [{"on": true, "env": puntos, "attack": 0.5}], "lfo": lfo, "mod": {"on": true, "env": puntos, "pitch": -5}});
+    let p = Proyecto::de_valor(&json!({"v": 4, "ch": [c], "pats": [{"len": 16, "d": [[]]}]})).unwrap();
+    let (c, e) = (&p.canales[0], p.canales[0].modulacion.envolvente);
+    assert_eq!((e.ataque, e.caida, e.sostenido, e.liberacion, c.modulacion.tono), (0.5, 0.3, 0.2, 1., -5.));
+    assert_eq!((c.osciladores[0].envolvente.ataque, c.lfo.forma.vuelta(0.2)), (0.5, 1.));
 }

@@ -19,6 +19,7 @@ const _ondas = {
   'p25': ('Pulso 25 %', 'M2 15V3H8V15H22V3H28V15H42'),
   'p50': ('Cuadrada', 'M2 15V3H12V15H22V3H32V15H42'),
   'tri': ('Triangular', 'M2 15H5V11H8V7H11V3H15V7H18V11H21V15H25V11H28V7H31V3H35V7H38V11H42'),
+  'sine': ('Sinusoidal', 'M2 9C6 1 11 1 15 9S24 17 28 9S37 1 41 9'),
   'saw': ('Sierra', 'M2 15L21 3V15L40 3V15'),
   'noise': ('Ruido', 'M2 9V3H5V13H8V6H10V15H15V4H18V11H22V3H24V14H29V7H32V15H35V5H39V12H42'),
   'metal': ('Metálico', 'M2 15V3H4V15H8V3H10V15H16V3H18V15H22V3H24V15H30V3H32V15H36V3H38V15H42'),
@@ -95,7 +96,7 @@ class Instrumento extends StatelessWidget {
   Widget _oscilador(List osciladores) {
     final Json o = osciladores[e.osc];
     final bool on = o['on'];
-    Widget p(String campo, String nombre, double desde, double hasta, double salto, String Function(num) texto, {bool activa = true}) => Perilla(
+    Widget p(String campo, String nombre, double desde, double hasta, double salto, String Function(num) texto, {bool activa = true}) => Knob(
       nombre: nombre,
       valor: o[campo],
       desde: desde,
@@ -113,65 +114,50 @@ class Instrumento extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        LayoutBuilder(
-          builder: (_, caja) {
-            final columnas = caja.maxWidth < 520 ? 4 : 8, ancho = ((caja.maxWidth - (columnas - 1) * 6) / columnas).floorToDouble();
-            return Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final MapEntry(key: k, value: (nombre, dibujo)) in _ondas.entries)
-                  Boton(
-                    etiqueta: nombre,
-                    ancho: ancho,
-                    marcado: on && o['wave'] == k,
-                    color: on && o['wave'] == k ? Tono.rojo : Tono.panel,
-                    alTocar: () => e.oscilador('wave', k, vivo: false),
-                    child: _onda(dibujo, ancho),
-                  ),
-                Boton(
-                  etiqueta: 'Oscilador ${e.osc + 1} encendido',
-                  ancho: ancho,
-                  marcado: on,
-                  color: on ? Tono.dorado : Tono.panel,
-                  // Tiene que quedar al menos uno
-                  alTocar: on && osciladores.where((x) => x['on']).length < 2 ? null : () => e.oscilador('on', !on, vivo: false),
-                  child: Text(
-                    on ? 'On' : 'Off',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: on ? Tono.sobreDorado : Tono.crema),
-                  ),
-                ),
-              ],
-            );
-          },
+        Row(
+          spacing: 6,
+          children: [
+            Expanded(
+              child: Desplegable(
+                etiqueta: 'Tipo de onda',
+                valor: o['wave'] as String,
+                opciones: {for (final MapEntry(key: k, value: (nombre, _)) in _ondas.entries) k: nombre},
+                dibujo: (k) => _onda(_ondas[k]!.$2, 56),
+                alElegir: (v) => e.oscilador('wave', v, vivo: false),
+              ),
+            ),
+            // Tiene que quedar al menos uno
+            _encender(
+              'Oscilador ${e.osc + 1} encendido',
+              on,
+              on && osciladores.where((x) => x['on']).length < 2 ? null : () => e.oscilador('on', !on, vivo: false),
+            ),
+          ],
         ),
-        Perillas(
+        Knobs(
           children: [
             p('vol', 'Vol.', 0, 1, .01, _porciento),
             p('semi', 'Tono', -24, 24, 1, (v) => _conSigno(v, 'st')),
             p('fine', 'Fino', -50, 50, 1, (v) => _conSigno(v, 'ct')),
-          ],
-        ),
-        Perillas(
-          children: [
             p('uni', 'Voces', 1, 8, 1, (v) => '${v.round()}'),
             // Con una sola no hay nada que abrir
             p('det', 'Apertura', 0, 100, 1, (v) => '±${v.round()} ct', activa: o['uni'] > 1),
+            p('slide', 'Barrido', -36, 36, 1, (v) => _conSigno(v, 'st')),
+            p('vib', 'Vibrato', 0, 1, .05, _porciento),
           ],
         ),
-        EditorDeCurva(
+        EditorDeEnvelope(
           key: ValueKey(('osc', e.canal, e.osc)),
           etiqueta: 'Envelope del oscilador',
-          clase: ClaseDeCurva.volumen,
+          enEscalones: true,
           activa: on,
-          leer: () => e.proyecto['ch'][e.canal]['osc'][e.osc]['env'],
-          alCambiar: (v, {vivo = true}) => e.oscilador('env', v, vivo: vivo),
+          leer: () => e.proyecto['ch'][e.canal]['osc'][e.osc],
+          alCambiar: e.oscilador,
           alSoltar: () {
             e.confirmar();
             e.probarSonido();
           },
         ),
-        Perillas(children: [p('slide', 'Barrido de tono', -36, 36, 1, (v) => _conSigno(v, 'st')), p('vib', 'Vibrato', 0, 1, .05, _porciento)]),
         Opacity(
           opacity: on ? 1 : .4,
           child: IgnorePointer(
@@ -280,7 +266,7 @@ class _NombreState extends State<_Nombre> {
   );
 }
 
-Widget _encender(String etiqueta, bool on, VoidCallback alTocar) => Boton(
+Widget _encender(String etiqueta, bool on, VoidCallback? alTocar) => Boton(
   etiqueta: etiqueta,
   ancho: 76,
   marcado: on,
@@ -292,6 +278,52 @@ Widget _encender(String etiqueta, bool on, VoidCallback alTocar) => Boton(
   ),
 );
 
+/// A cuáles osciladores mueve el LFO o el envelope 2. Los apagados no se pueden elegir
+class _Cuales extends StatelessWidget {
+  const _Cuales(this.e, this.que, {required this.activa, required this.alCambiar});
+  final Estudio e;
+
+  /// `lfo` o `mod`
+  final String que;
+  final bool activa;
+  final VoidCallback alCambiar;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = e.proyecto['ch'][e.canal];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        const Text('Osciladores', style: TextStyle(color: Tono.suave, fontSize: 14)),
+        Row(
+          spacing: 6,
+          children: [
+            for (var i = 0; i < 3; i++)
+              if (c['osc'][i]['on'] == true && c[que]['osc'][i] == true case final bool si)
+                Expanded(
+                  child: Boton(
+                    etiqueta: 'Mueve el oscilador ${i + 1}',
+                    globo: false,
+                    ancho: double.infinity,
+                    marcado: si,
+                    color: si ? Tono.rojo : Tono.panel,
+                    alTocar: activa && c['osc'][i]['on']
+                        ? () {
+                            e.sonido('$que.osc.$i', !si, vivo: false);
+                            alCambiar();
+                          }
+                        : null,
+                    child: Text('Osc ${i + 1}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 /// La segunda envolvente: una curva que mueve varias cosas a la vez.
 class _Modulacion extends StatelessWidget {
   const _Modulacion(this.e);
@@ -302,14 +334,19 @@ class _Modulacion extends StatelessWidget {
     final c = e.proyecto['ch'][e.canal];
     final Json m = c['mod'];
     final bool on = m['on'];
-    final prendidos = (c['osc'] as List).where((o) => o['on']);
+    // Los que mueve
+    final prendidos = [
+      for (final (i, o) in (c['osc'] as List).indexed)
+        if (o['on'] && m['osc'][i]) o,
+    ];
     final hayPulso = prendidos.any((o) => (o['wave'] as String).startsWith('p'));
     void escuchar() {
-      final t = (e.proyecto['ch'][e.canal]['mod']['env']['p'] as List).fold<num>(0, (t, p) => t + p[0]);
-      e.probarSonido((t + .1).clamp(.4, 3.0).toDouble());
+      final m = e.proyecto['ch'][e.canal]['mod'];
+      final num t = m['delay'] + m['attack'] + m['hold'] + m['decay'];
+      e.probarSonido((t + .1).clamp(.4, 4.0).toDouble());
     }
 
-    Widget p(String campo, String nombre, double tope, double salto, String Function(num) texto, {bool sirve = true}) => Perilla(
+    Widget p(String campo, String nombre, double tope, double salto, String Function(num) texto, {bool sirve = true}) => Knob(
       nombre: nombre,
       valor: m[campo],
       desde: -tope,
@@ -328,27 +365,33 @@ class _Modulacion extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        EditorDeCurva(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: 6,
+          children: [
+            Expanded(
+              child: _Cuales(e, 'mod', activa: on, alCambiar: escuchar),
+            ),
+            _encender('Envelope 2 encendido', on, () {
+              e.sonido('mod.on', !on, vivo: false);
+              escuchar();
+            }),
+          ],
+        ),
+        EditorDeEnvelope(
           key: ValueKey(('mod', e.canal)),
           etiqueta: 'Envelope 2',
-          clase: ClaseDeCurva.libre,
-          alLado: _encender('Envelope 2 encendido', on, () {
-            e.sonido('mod.on', !on, vivo: false);
-            escuchar();
-          }),
+          larga: true,
           activa: on,
-          leer: () => e.proyecto['ch'][e.canal]['mod']['env'],
-          alCambiar: (v, {vivo = true}) {
-            e.sonido('mod.env', v, vivo: vivo);
-            if (!vivo) escuchar();
-          },
+          leer: () => e.proyecto['ch'][e.canal]['mod'],
+          alCambiar: (campo, v) => e.sonido('mod.$campo', v),
           alSoltar: () {
             e.confirmar();
             escuchar();
           },
         ),
         const Text('Mueve', style: TextStyle(color: Tono.suave, fontSize: 14)),
-        Perillas(
+        Knobs(
           children: [
             p('pitch', 'Tono', 36, 1, (v) => _conSigno(v, 'st')),
             p('vol', 'Volumen', 1, .05, cuanto),
@@ -391,19 +434,27 @@ class _Lfo extends StatelessWidget {
     }
 
     Widget p(String nombre, double valor, double desde, double hasta, double salto, String Function(num) texto, ValueChanged<double> mover) =>
-        Perilla(nombre: nombre, valor: valor, desde: desde, hasta: hasta, salto: salto, texto: texto, activa: on, alMover: mover, alSoltar: soltar);
-    final hayPulso = (c['osc'] as List).any((o) => o['on'] && (o['wave'] as String).startsWith('p'));
+        Knob(nombre: nombre, valor: valor, desde: desde, hasta: hasta, salto: salto, texto: texto, activa: on, alMover: mover, alSoltar: soltar);
+    final hayPulso = (c['osc'] as List).indexed.any((o) => o.$2['on'] && l['osc'][o.$1] && (o.$2['wave'] as String).startsWith('p'));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        EditorDeCurva(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: 6,
+          children: [
+            Expanded(
+              child: _Cuales(e, 'lfo', activa: on, alCambiar: escuchar),
+            ),
+            _encender('LFO encendido', on, () => fijar('on', !on)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        EditorDeMediaOnda(
           key: ValueKey(('lfo', e.canal)),
-          etiqueta: 'Forma del LFO',
-          clase: ClaseDeCurva.vuelta,
-          alLado: _encender('LFO encendido', on, () => fijar('on', !on)),
           activa: on,
-          leer: () => e.proyecto['ch'][e.canal]['lfo']['shape'],
-          alCambiar: (v, {vivo = true}) => vivo ? e.sonido('lfo.shape', v) : fijar('shape', v),
+          leer: () => e.proyecto['ch'][e.canal]['lfo']['half'],
+          alCambiar: (v, {vivo = true}) => vivo ? e.sonido('lfo.half', v) : fijar('half', v),
           alSoltar: soltar,
         ),
         Eleccion(
@@ -414,8 +465,7 @@ class _Lfo extends StatelessWidget {
           alElegir: on ? (String v) => fijar('dest', v) : null,
         ),
         const SizedBox(height: 12),
-        Perillas(
-          minimo: 2,
+        Knobs(
           children: [
             // La raíz da más detalle a las lentas
             p('Velocidad', sqrt(l['rate']), sqrt(.1), sqrt(20), .05, (v) => '${(v * v).toStringAsFixed(1).replaceFirst('.', ',')} Hz', (v) {
@@ -505,20 +555,19 @@ class _EcualizadorState extends State<_Ecualizador> {
   Widget build(BuildContext context) {
     final Json b = _bandas[_banda];
     final String tipo = b['type'];
-    Widget p(String nombre, double valor, double desde, double hasta, double salto, String Function(num) texto, ValueChanged<double> mover) =>
-        Perilla(
-          nombre: nombre,
-          valor: valor,
-          desde: desde,
-          hasta: hasta,
-          salto: salto,
-          texto: texto,
-          alMover: mover,
-          alSoltar: () {
-            e.confirmar();
-            e.probarSonido();
-          },
-        );
+    Widget p(String nombre, double valor, double desde, double hasta, double salto, String Function(num) texto, ValueChanged<double> mover) => Knob(
+      nombre: nombre,
+      valor: valor,
+      desde: desde,
+      hasta: hasta,
+      salto: salto,
+      texto: texto,
+      alMover: mover,
+      alSoltar: () {
+        e.confirmar();
+        e.probarSonido();
+      },
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -588,8 +637,7 @@ class _EcualizadorState extends State<_Ecualizador> {
           },
         ),
         const SizedBox(height: 12),
-        Perillas(
-          minimo: 2,
+        Knobs(
           children: [
             // De a octavas
             p('Frecuencia', log(b['hz']) / ln2, log(40) / ln2, log(16000) / ln2, .05, (v) => _hz(_redonda(pow(2, v))), (v) {
@@ -762,7 +810,7 @@ class _PianitoState extends State<Pianito> {
     final c = e.proyecto['ch'][e.canal];
     final bool legato = c['legato'];
     // A los golpes, que se apagan solos, no hay nada que ligarles
-    final tonal = (c['osc'] as List).any((o) => o['on'] && o['env']['sus'] != null);
+    final tonal = (c['osc'] as List).any((o) => o['on'] && o['sus'] > 0);
     final base = e.octava;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -324,12 +324,12 @@ class Estudio extends ChangeNotifier {
 
   /// Para escuchar un cambio en el sonido: lo que dure hasta llegar al sostenido
   void probarSonido([double minimo = 0]) {
-    num total(Json o) => (o['env']['p'] as List).take(o['env']['sus'] + 1).fold(0, (t, p) => t + p[0]);
+    num total(Json o) => o['delay'] + o['attack'] + o['hold'] + o['decay'];
     final prendidos = [
       for (final o in proyecto['ch'][canal]['osc'])
         if (o['on']) o,
     ];
-    final tonal = prendidos.any((o) => o['env']['sus'] != null);
+    final tonal = prendidos.any((o) => o['sus'] > 0);
     probar(
       canal,
       tonal
@@ -337,7 +337,7 @@ class Estudio extends ChangeNotifier {
               minimo,
               ([
                         for (final o in prendidos)
-                          if (o['env']['sus'] != null) total(o),
+                          if (o['sus'] > 0) total(o),
                       ].reduce(max) +
                       .15)
                   .clamp(.25, 3)

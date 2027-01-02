@@ -5,7 +5,7 @@
 //! Las órdenes con `vivo` son para mientras se mueve una perilla: cambian el proyecto sin anotarlo
 //! en el historial. [`Orden::Confirmar`] lo anota al soltar.
 
-use crate::curva::{Clase, Curva};
+use crate::curva::{Curva, Envolvente};
 use crate::demos;
 use crate::proyecto::{
     nombre_de_patron, Arpegio, Bloque, Canal, Destino, Lfo, Modulacion, Nota, Onda, Oscilador, Patron, Proyecto, Tipo, BANDAS,
@@ -1079,8 +1079,7 @@ fn canal_nuevo(numero: usize) -> Canal {
         volumen,
         semitonos: 0.,
         fino: 0.,
-        envolvente: Curva::adsr(0., 0.3, 0.5, 0.05),
-        liberacion: 0.05,
+        envolvente: Envolvente::VACIA,
         barrido: 0.,
         vibrato: 0.,
         arpegio: Arpegio::Ninguno,
@@ -1116,22 +1115,13 @@ fn ajustar(o: &mut Oscilador, campo: &str, valor: &Value, otros: bool) -> R {
         "vol" => o.volumen = n(0., 1.)?,
         "semi" => o.semitonos = n(-24., 24.)?.round(),
         "fine" => o.fino = n(-50., 50.)?.round(),
-        "env" => o.poner_envolvente(Curva::de_valor(valor, Clase::Volumen).ok_or("valor")?),
-        // Rehace la curva como ADSR: los puntos de más se pierden
-        "attack" | "decay" | "sus" | "release" => {
-            let mut a = o.adsr();
-            match campo {
-                "attack" => a[0] = n(0., 1.)?,
-                "decay" => a[1] = n(0.03, 2.)?,
-                "sus" => a[2] = n(0., 1.)?,
-                _ => a[3] = n(0.01, 2.)?,
-            }
-            o.poner_adsr(a);
-        }
         "slide" => o.barrido = n(-36., 36.)?,
         "vib" => o.vibrato = n(0., 1.)?,
         "uni" => o.voces = n(1., MAX_VOCES as f64)?.round() as usize,
         "det" => o.apertura = n(0., 100.)?.round(),
+        _ if Envolvente::CAMPOS.contains(&campo) => {
+            o.envolvente.poner(campo, n(f64::MIN, f64::MAX)?, false);
+        }
         _ => return Err("campo"),
     }
     Ok(())
@@ -1142,13 +1132,12 @@ fn ajustar_canal(c: &mut Canal, campo: &str, valor: &Value) -> R {
     let (si, clave) = (valor.as_bool().ok_or("valor"), valor.as_str());
     match campo {
         "lfo.on" => c.lfo.encendido = si?,
-        "lfo.shape" => c.lfo.forma = Curva::de_valor(valor, Clase::Vuelta).ok_or("valor")?,
+        "lfo.half" => c.lfo.forma = Curva::media_de_valor(valor).ok_or("valor")?,
         "lfo.dest" => c.lfo.destino = clave.and_then(Destino::de).ok_or("valor")?,
         "lfo.rate" => c.lfo.velocidad = n(0.1, 20.)?,
         "lfo.depth" => c.lfo.cantidad = n(0., 1.)?,
         "lfo.delay" => c.lfo.entrada = n(0., 2.)?,
         "mod.on" => c.modulacion.encendida = si?,
-        "mod.env" => c.modulacion.curva = Curva::de_valor(valor, Clase::Libre).ok_or("valor")?,
         "mod.pitch" => c.modulacion.tono = n(-MAX_TONO, MAX_TONO)?,
         "mod.vol" => c.modulacion.volumen = n(-1., 1.)?,
         "mod.duty" => c.modulacion.pulso = n(-1., 1.)?,
@@ -1156,6 +1145,13 @@ fn ajustar_canal(c: &mut Canal, campo: &str, valor: &Value) -> R {
         "mod.lfo" => c.modulacion.lfo = n(-1., 1.)?,
         "legato" => c.legato = si?,
         "glide" => c.deslizar = n(0., 1.)?,
+        _ if campo.strip_prefix("mod.").is_some_and(|k| Envolvente::CAMPOS.contains(&k)) => {
+            c.modulacion.envolvente.poner(&campo[4..], n(f64::MIN, f64::MAX)?, true);
+        }
+        _ if campo.starts_with("lfo.osc.") || campo.starts_with("mod.osc.") => {
+            let cuales = if campo.starts_with('l') { &mut c.lfo.osciladores } else { &mut c.modulacion.osciladores };
+            *campo[8..].parse::<usize>().ok().and_then(|i| cuales.get_mut(i)).ok_or("campo")? = si?;
+        }
         _ => {
             // Las bandas: "eq.1.hz"
             let (i, que) = campo.strip_prefix("eq.").and_then(|x| x.split_once('.')).ok_or("campo")?;
