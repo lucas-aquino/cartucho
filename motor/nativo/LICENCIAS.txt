@@ -1,6 +1,8 @@
 La app nativa incluye, además de lo que indica motor/LICENCIAS.txt:
 
 - cpal: Apache-2.0, https://github.com/RustAudio/cpal
+- LAME, el codificador de MP3: LGPL 2 o posterior, https://lame.sourceforge.net
+- mp3lame-encoder y mp3lame-sys, que lo incluyen: LGPL 3, https://github.com/DoumanAsh/mp3lame-encoder
 - ndk: MIT o Apache-2.0, https://github.com/rust-mobile/ndk
 - Flutter: BSD de 3 cláusulas, https://github.com/flutter/flutter/blob/master/LICENSE
 - flutter_svg y vector_graphics: MIT y BSD, https://github.com/flutter/packages
@@ -8,3 +10,6 @@ La app nativa incluye, además de lo que indica motor/LICENCIAS.txt:
 - Geist: SIL Open Font License 1.1, https://github.com/vercel/geist-font
 
 El texto de Apache-2.0 está en https://www.apache.org/licenses/LICENSE-2.0
+
+Los textos de la LGPL se leen en la app, en Configuración > Licencias, y están en app/recursos/licencias/lame.txt.
+Con el código de https://github.com/lucas-aquino/cartucho se puede volver a armar la app con otra versión de LAME.

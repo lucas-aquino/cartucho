@@ -25,6 +25,7 @@ flutter:
   assets:
     - recursos/logo.svg
     - fuentes/OFL.txt
+    - recursos/licencias/
   fonts:
     - family: Geist
       fonts:

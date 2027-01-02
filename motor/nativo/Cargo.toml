@@ -12,7 +12,9 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 cartucho-nucleo = { path = "../nucleo" }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+mp3lame-encoder = "0.3"
 dasp_sample = "0.11"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
@@ -26,3 +28,6 @@ cpal = { version = "0.18", features = ["realtime"] }
 [target.'cfg(target_os = "android")'.dependencies]
 libc = "0.2"
 ndk = { version = "0.9", default-features = false, features = ["audio"] }
+
+[build-dependencies]
+cc = "1"

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:cartucho/almacen.dart';
@@ -11,6 +12,8 @@ import 'package:cartucho/pantallas/cancion.dart';
 import 'package:cartucho/pantallas/piano.dart';
 import 'package:cartucho/piezas.dart';
 import 'package:cartucho/rollo.dart';
+import 'package:cartucho/tema.dart';
+import 'package:cartucho/visualizador.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -510,6 +513,99 @@ void main() {
     expect(e.nombre, 'Copia');
     expect(find.byType(TextField), findsNothing);
     await t.pump(const Duration(seconds: 5));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  test('exporta MP3 y WAV sin frenar la app', () async {
+    final m = motor();
+    m.orden('demo', {'cual': 0});
+    m.orden('nombrar', {'nombre': 'Ñandú'});
+    final avances = <double>[];
+    final base = {'que': 0, 'hz': 44100, 'mono': false};
+    final mp3 = await m.exportar({...base, 'formato': 'mp3', 'kbps': 192, 'artista': 'Lu'}, avances.add);
+    expect(String.fromCharCodes(mp3!.take(3)), 'ID3');
+    expect(avances, isNotEmpty);
+    expect(avances.every((v) => v >= 0 && v < 1), true);
+    final wav = await m.exportar({...base, 'mono': true, 'formato': 'wav', 'bits': 16}, (_) {});
+    expect(String.fromCharCodes(wav!.take(4)), 'RIFF');
+    expect(ByteData.sublistView(wav).getUint32(40, Endian.little), wav.length - 44);
+    expect(await m.exportar({...base, 'que': 99, 'formato': 'wav', 'bits': 16}, (_) {}), null);
+    m.cerrar();
+  });
+
+  test('el espectro encuentra la frecuencia', () {
+    final s = Espectro();
+    for (var i = 0; i < 20; i++) {
+      s.medir([for (var k = 0; k < Espectro.n; k++) .5 * sin(2 * pi * 100 * k / Espectro.n)]);
+    }
+    expect(s.valores.reduce(max), s.valores[100]);
+    // −13,5 dB: la mitad de la amplitud, repartida, con la ventana de Blackman
+    expect(s.valores[100], closeTo((80 + 20 * log(.25 * .42) / ln10) / 72, .01));
+    expect(s.valores[300], 0);
+  });
+
+  testWidgets('configuración, tema, visualizador y opciones de exportar', (t) async {
+    t.view.physicalSize = const Size(412, 3000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    addTearDown(() => Tono.paleta = Paleta.negro);
+    final e = estudio();
+    await t.pumpWidget(App(e));
+    await t.tap(find.text('Proyecto nuevo'));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(Visualizador));
+    await t.pump();
+    expect(e.visualizador, 1);
+
+    // Con el teclado: la barra toca, las letras son notas
+    await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await t.pump();
+
+    await t.tap(find.byTooltip('Configuración'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Tu nombre'), ' Lu ');
+    expect(e.usuario, 'Lu');
+    await t.tap(find.text('Granate'));
+    await t.pumpAndSettle();
+    expect(Tono.fondo, Paleta.granate.fondo);
+    expect(find.text('Lu').evaluate().length + find.text(' Lu ').evaluate().length, 1);
+    await t.tap(find.text('Abrir desde texto'));
+    await t.pumpAndSettle();
+    final otro = motor()..orden('demo', {'cual': 1});
+    await t.enterText(find.widgetWithText(TextField, 'Texto del proyecto'), 'cualquier cosa');
+    await t.tap(find.text('Abrir'));
+    await t.pump();
+    expect(e.nombre, 'Proyecto 1');
+    await t.enterText(find.widgetWithText(TextField, 'Texto del proyecto'), otro.texto);
+    otro.cerrar();
+    await t.tap(find.text('Abrir'));
+    await t.pumpAndSettle();
+    expect(e.nombre, 'Mazmorra');
+    await t.tap(find.text('Ayuda'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Canción: '), findsOneWidget);
+
+    await t.tap(find.byTooltip('Exportar'));
+    await t.pumpAndSettle();
+    expect(find.text('320'), findsOneWidget);
+    expect(find.bySemanticsLabel('Exportar archivo'), findsOneWidget);
+    expect(find.bySemanticsLabel('Formato: MP3'), findsOneWidget);
+    await t.tap(find.text('WAV'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('24 bits'));
+    await t.pumpAndSettle();
+    expect(find.text('320'), findsNothing);
+    expect(find.textContaining('MB aprox.'), findsOneWidget);
+    await t.tap(find.text('Proyecto'));
+    await t.pumpAndSettle();
+    expect(find.text('Estéreo'), findsNothing);
+    expect(t.takeException(), null);
+    // Lo elegido queda para la próxima
+    final otra = Almacen(carpeta);
+    expect(otra.ajuste('exportar')['bits'], 24);
+    expect(otra.ajuste('tema'), 'granate');
+    expect(otra.ajuste('usuario'), 'Lu');
+    // Al cerrarse, la app también cierra el motor
     await t.pumpWidget(const SizedBox());
   });
 }

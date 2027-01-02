@@ -1,8 +1,12 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../controles.dart';
 import '../estudio.dart';
+import '../iconos.dart';
 import '../piezas.dart';
 import '../tema.dart';
+import '../visualizador.dart';
 import 'exportar.dart';
 
 class Ajustes extends StatefulWidget {
@@ -16,17 +20,28 @@ class Ajustes extends StatefulWidget {
 class _AjustesState extends State<Ajustes> {
   Estudio get e => widget.e;
   late final _nombre = TextEditingController(text: e.nombre);
+  late final _usuario = TextEditingController(text: e.usuario);
+  final _texto = TextEditingController();
   final _medidas = <double>[];
 
   @override
   void dispose() {
     _nombre.dispose();
+    _usuario.dispose();
+    _texto.dispose();
     super.dispose();
   }
 
   void _nombrar() {
     if (_nombre.text.trim() != e.nombre) e.editar('nombrar', {'nombre': _nombre.text});
     _nombre.text = e.nombre;
+  }
+
+  void _pegar() {
+    if (!e.importar(_texto.text, 'Proyecto')) return e.decir('Ese texto no es un proyecto de Cartucho.');
+    _texto.clear();
+    _nombre.text = e.nombre;
+    e.decir('Proyecto abierto');
   }
 
   Future<void> _medir() async {
@@ -51,6 +66,33 @@ class _AjustesState extends State<Ajustes> {
       children: [
         const Titulo('Configuración'),
         Seccion(
+          titulo: 'Usuario',
+          children: [
+            TextField(
+              controller: _usuario,
+              maxLength: 40,
+              decoration: const InputDecoration(counterText: '', labelText: 'Tu nombre', helperText: 'Va como artista en el MP3'),
+              onChanged: (v) => e.usuario = v,
+              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+            ),
+            Eleccion(titulo: 'Tema', valor: e.granate, opciones: const {false: 'Negro', true: 'Granate'}, alElegir: (v) => e.granate = v),
+            const SizedBox(height: 14),
+            const Text('Visualizador', style: TextStyle(color: Tono.suave, fontSize: 14)),
+            const SizedBox(height: 6),
+            Desplegable(etiqueta: 'Visualizador', valor: e.visualizador, opciones: visualizadores.asMap(), alElegir: (i) => e.visualizador = i),
+            const SizedBox(height: 6),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                value: e.seguir,
+                onChanged: (v) => e.seguir = v,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Seguir la música en el rack', style: TextStyle(fontSize: 16)),
+              ),
+            ),
+          ],
+        ),
+        Seccion(
           titulo: 'Proyecto',
           children: [
             TextField(
@@ -63,19 +105,35 @@ class _AjustesState extends State<Ajustes> {
                 _nombrar();
               },
             ),
-          ],
-        ),
-        Seccion(
-          titulo: 'Rack',
-          children: [
-            Material(
-              type: MaterialType.transparency,
-              child: SwitchListTile(
-                value: e.seguir,
-                onChanged: (v) => e.seguir = v,
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Seguir la música', style: TextStyle(fontSize: 16)),
-              ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Expanded(child: Text('BPM', style: TextStyle(fontSize: 16))),
+                Numero(etiqueta: 'Tempo en BPM', valor: (e.proyecto['bpm'] as num).round(), alCambiar: (v) => e.editar('bpm', {'valor': v})),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Renglon(
+              icono: Icono.copiar,
+              texto: 'Copiar como texto',
+              alTocar: () {
+                Clipboard.setData(ClipboardData(text: e.m.texto));
+                e.decir('Proyecto copiado como texto');
+              },
+            ),
+            Plegable(
+              titulo: 'Abrir desde texto',
+              children: [
+                TextField(
+                  controller: _texto,
+                  minLines: 3,
+                  maxLines: 5,
+                  decoration: const InputDecoration(labelText: 'Texto del proyecto'),
+                  onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                ),
+                const SizedBox(height: 8),
+                Renglon(icono: Icono.cargar, texto: 'Abrir', alTocar: _pegar),
+              ],
             ),
           ],
         ),
@@ -123,7 +181,55 @@ class _AjustesState extends State<Ajustes> {
               ),
           ],
         ),
+        Seccion(
+          children: [
+            Plegable(
+              titulo: 'Ayuda',
+              children: [
+                for (final (que, como) in _ayuda)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '$que: ',
+                            style: const TextStyle(color: Tono.crema, fontWeight: FontWeight.w600),
+                          ),
+                          TextSpan(text: como),
+                        ],
+                      ),
+                      style: const TextStyle(color: Tono.suave, fontSize: 15, height: 1.4),
+                    ),
+                  ),
+              ],
+            ),
+            Renglon(
+              texto: 'Licencias',
+              alTocar: () => showLicensePage(context: context, applicationName: 'Cartucho'),
+            ),
+          ],
+        ),
       ],
     );
   }
 }
+
+const _ayuda = [
+  ('Proyectos', 'los cambios se guardan solos en este equipo. Para llevarlos a otro, exporta en formato Proyecto y cárgalo desde Inicio.'),
+  ('Loop', 'repite el instrumento elegido hasta completar el patrón. Se repite 1 beat, 2 beats o compases enteros, según dónde esté su última nota.'),
+  ('Rack', 'toca un instrumento para elegirlo, y otra vez para escucharlo solo. Con el mouse, el botón derecho borra un paso.'),
+  (
+    'Piano roll',
+    'con el lápiz, un toque pone o quita una nota; arrástrala para moverla, o del borde derecho para alargarla. El patrón se ajusta solo a '
+        'las notas. La manito crea notas de 4 pasos y elige las que tocas; si arrastras desde un lugar vacío, seleccionas varias. Dos dedos '
+        'desplazan y hacen zoom. La barra verde se arrastra desde los números: ahí empieza a sonar, se pega y se dividen las notas.',
+  ),
+  (
+    'Canción',
+    'elige un patrón por su color y tócalo en un track: cae justo en ese beat. M silencia el track y S lo deja solo. Al alargar un bloque, '
+        'el patrón se repite.',
+  ),
+  ('ADSR', 'arrastra los puntos. Con sostenido en 0 suena un golpe, sin liberación.'),
+  ('Teclado', 'espacio toca o para; Z a M y Q a U tocan el instrumento elegido.'),
+];

@@ -1,6 +1,6 @@
 # App de Cartucho
 
-La app para Android y Windows, en Flutter. Las reglas y el sonido son los de `../motor`; esta app solo dibuja, manda órdenes y guarda los proyectos en el equipo. Por ahora tiene Inicio, el rack con el mixer y el editor de instrumento, el piano roll, la canción, exportar el proyecto y la configuración básica.
+La app para Android y Windows, en Flutter. Las reglas y el sonido son los de `../motor`; esta app solo dibuja, manda órdenes y guarda los proyectos en el equipo. Tiene Inicio, el rack con el mixer y el editor de instrumento, el piano roll, la canción, la exportación a MP3 y WAV y la configuración.
 
 - `lib/motor.dart`: habla con el motor (`../motor/nativo`).
 - `lib/estudio.dart`: lo que comparten las pantallas: el proyecto abierto, lo que suena y el guardado solo.

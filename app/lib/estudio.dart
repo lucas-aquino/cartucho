@@ -229,6 +229,24 @@ class Estudio extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Va como artista en el MP3
+  String get usuario => almacen.ajuste('usuario') ?? '';
+  set usuario(String n) => almacen.ajustar('usuario', n.trim());
+
+  late final tema = ValueNotifier(almacen.ajuste('tema') == 'granate');
+  bool get granate => tema.value;
+  set granate(bool si) {
+    almacen.ajustar('tema', si ? 'granate' : 'negro');
+    tema.value = si;
+    notifyListeners();
+  }
+
+  int get visualizador => ((almacen.ajuste('visualizador') ?? 0) as int).clamp(0, 5);
+  set visualizador(int i) {
+    almacen.ajustar('visualizador', i);
+    notifyListeners();
+  }
+
   bool get seguir => almacen.ajuste('seguir') ?? true;
   set seguir(bool si) {
     almacen.ajustar('seguir', si);
@@ -245,6 +263,16 @@ class Estudio extends ChangeNotifier {
     editar(orden);
     if (soloUno) m.solo(canal);
     if (sonando && suenaCancion != antes) m.seguir(_que);
+  }
+
+  /// Una tecla de la computadora toca el instrumento elegido: [cual] son semitonos desde la octava de sus notas
+  void tecla(int cual) {
+    var bajo = 127;
+    for (final x in patrones[patron]['d'][canal]) {
+      if (x != null) bajo = min(bajo, (x[0] as num).round());
+    }
+    if (bajo == 127) bajo = (proyecto['ch'][canal]['base'] as num).round();
+    sonar((bajo ~/ 12 * 12).clamp(24, 84) + cual);
   }
 
   /// Hace sonar un instrumento. Mientras se reproduce no, para no ensuciar lo que suena
@@ -321,6 +349,7 @@ class Estudio extends ChangeNotifier {
     guardarYa();
     m.cerrar();
     aviso.dispose();
+    tema.dispose();
     pulso.dispose();
     super.dispose();
   }
@@ -333,6 +362,9 @@ class Pulso extends ChangeNotifier {
 
   /// Por dónde va la canción o el patrón, o -1
   int posicion = -1;
+
+  /// El visualizador todavía muestra algo de lo que sonó
+  bool dibujando = false;
 
   /// Los medidores de los 16 canales y de la salida, de 0 a 1
   final niveles = List.filled(17, 0.0);
