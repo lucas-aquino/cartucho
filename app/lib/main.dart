@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -317,37 +318,49 @@ class _Barra extends StatelessWidget {
     height: parada ? null : 64,
     width: parada ? 58 : null,
     constraints: parada ? const BoxConstraints(maxHeight: 240) : const BoxConstraints(maxWidth: 420),
-    padding: EdgeInsets.all(parada ? 5 : 7),
     decoration: BoxDecoration(
-      color: Tono.barra,
       borderRadius: BorderRadius.circular(32),
-      border: Border.all(color: const Color(0x12ffffff)),
-      boxShadow: const [BoxShadow(color: Color(0xaa000000), blurRadius: 24, offset: Offset(0, 6))],
+      // Solo por fuera: adentro taparía lo que se ve desenfocado
+      boxShadow: const [BoxShadow(color: Color(0xaa000000), blurRadius: 24, blurStyle: BlurStyle.outer)],
     ),
-    child: Flex(
-      direction: parada ? Axis.vertical : Axis.horizontal,
-      children: [
-        for (final p in Pantalla.values.where((p) => p.enBarra))
-          Expanded(
-            child: Tooltip(
-              message: p.nombre,
-              child: Semantics(
-                button: true,
-                selected: p == _marcada,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => alIr(p),
-                  child: Container(
-                    height: 50,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: p == _marcada ? const Color(0x1fffffff) : null, borderRadius: BorderRadius.circular(25)),
-                    child: Dibujo(p.icono, color: p == _marcada ? Tono.acento : Tono.texto, lado: 25),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(32),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          padding: EdgeInsets.all(parada ? 5 : 7),
+          decoration: BoxDecoration(
+            color: Tono.barra.withValues(alpha: .55),
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: const Color(0x1fffffff)),
+          ),
+          child: Flex(
+            direction: parada ? Axis.vertical : Axis.horizontal,
+            children: [
+              for (final p in Pantalla.values.where((p) => p.enBarra))
+                Expanded(
+                  child: Tooltip(
+                    message: p.nombre,
+                    child: Semantics(
+                      button: true,
+                      selected: p == _marcada,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => alIr(p),
+                        child: Container(
+                          height: 50,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: p == _marcada ? const Color(0x1fffffff) : null, borderRadius: BorderRadius.circular(25)),
+                          child: Dibujo(p.icono, color: p == _marcada ? Tono.acento : Tono.texto, lado: 25),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
+            ],
           ),
-      ],
+        ),
+      ),
     ),
   );
 }

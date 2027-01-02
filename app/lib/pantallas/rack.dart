@@ -434,7 +434,7 @@ class _Nombre extends StatelessWidget {
               margin: const EdgeInsets.symmetric(vertical: 3),
               padding: const EdgeInsets.symmetric(horizontal: 7),
               decoration: BoxDecoration(
-                color: elegido ? Tono.texto : Tono.boton,
+                gradient: Degradado.nombre(elegido),
                 border: Border.all(color: solo ? Tono.acento : Tono.borde, width: solo ? 3 : 1),
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -478,11 +478,21 @@ class _Cajitas extends CustomPainter {
     // Solo las que se ven: un patrón puede tener más de mil
     final desde = x.hasClients ? x.offset : 0.0;
     final a = max(0, desde ~/ ancho - 1), b = min(cuantos, ((desde + visible) / ancho).ceil() + 1);
+    final todo = Rect.fromLTWH(0, 3, t.width, t.height - 6);
+    final tono = Degradado.nota.createShader(todo),
+        vacios = [
+          for (final x in [false, true]) Degradado.paso(x).createShader(todo),
+        ];
     for (var s = a; s < b; s++) {
       final r = RRect.fromLTRBR(s * ancho + 1, 3, (s + 1) * ancho - 1, t.height - 3, const Radius.circular(4));
-      final dentro = s < largo, fondo = s ~/ 4 % 2 == 0 ? Tono.apagado : Tono.apagado2;
+      final dentro = s < largo;
       // Lo que queda después del final del patrón se ve más oscuro
-      lienzo.drawRRect(r, Paint()..color = dentro ? fondo : fondo.withValues(alpha: .45));
+      lienzo.drawRRect(
+        r,
+        Paint()
+          ..shader = vacios[s ~/ 4 % 2]
+          ..color = Color.fromRGBO(0, 0, 0, dentro ? 1 : .45),
+      );
       final propia = s < pasos.length ? pasos[s] : null;
       final v = propia ?? (dentro && cada > 0 ? pasos[s % cada] : null);
       if (v != null) {
@@ -491,7 +501,9 @@ class _Cajitas extends CustomPainter {
         lienzo.clipRRect(r);
         lienzo.drawRect(
           Rect.fromLTWH(r.left, r.bottom - alto, r.width, alto),
-          Paint()..color = propia != null ? Tono.nota : Tono.nota.withValues(alpha: .45),
+          Paint()
+            ..shader = tono
+            ..color = Color.fromRGBO(0, 0, 0, propia != null ? 1 : .45),
         );
         lienzo.restore();
         if (ancho >= 28 && v[0] != base) {
@@ -539,8 +551,8 @@ class _Melodia extends CustomPainter {
     final r = RRect.fromRectAndRadius(Rect.fromLTRB(1, 3, t.width - 1, t.height - 3), const Radius.circular(6));
     lienzo.save();
     lienzo.clipRRect(r);
-    lienzo.drawRRect(r, Paint()..color = Tono.apagado);
-    final banda = Paint()..color = Tono.apagado2;
+    lienzo.drawRRect(r, Paint()..shader = Degradado.paso(false).createShader(r.outerRect));
+    final banda = Paint()..shader = Degradado.paso(true).createShader(r.outerRect), tono = Degradado.nota.createShader(r.outerRect);
     for (var s = 4; s < cuantos; s += 8) {
       lienzo.drawRect(Rect.fromLTWH(s * ancho, 0, ancho * 4, t.height), banda);
     }
@@ -552,7 +564,9 @@ class _Melodia extends CustomPainter {
           Rect.fromLTWH(n.paso * ancho + 1, y - grueso / 2, max(ancho * .5, n.largo * ancho - 2), grueso),
           const Radius.circular(1.5),
         ),
-        Paint()..color = n.eco ? Tono.nota.withValues(alpha: .45) : Tono.nota,
+        Paint()
+          ..shader = tono
+          ..color = Color.fromRGBO(0, 0, 0, n.eco ? .45 : 1),
       );
     }
     lienzo.drawRect(Rect.fromLTRB(largo * ancho, 0, t.width, t.height), Paint()..color = const Color(0x99000000));

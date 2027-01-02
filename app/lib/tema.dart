@@ -268,6 +268,30 @@ abstract final class Tono {
   static Color get elegida => paleta.elegida;
 }
 
+/// Los degradados de los instrumentos: la luz viene de arriba.
+abstract final class Degradado {
+  static LinearGradient _de(Color arriba, Color abajo) =>
+      LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [arriba, abajo]);
+  static Color _entre(Color a, Color b, double cuanto) => Color.lerp(a, b, cuanto)!;
+
+  /// El botón con el nombre, en el rack y en el mixer
+  static LinearGradient nombre(bool elegido) =>
+      elegido ? _de(Tono.texto, _entre(Tono.texto, Tono.acento, .55)) : _de(_entre(Tono.tiraMaster, Tono.fuerte, .22), Tono.boton);
+
+  /// Su tira del mixer
+  static LinearGradient tira(bool master) =>
+      master ? _de(_entre(Tono.tiraMaster, Tono.fuerte, .5), Tono.tiraMaster) : _de(_entre(Tono.tira, Tono.tiraMaster, .75), Tono.tira);
+
+  /// Lo que toca: pasos, melodías y volumen
+  static LinearGradient get nota => _de(Tono.nota, _entre(Tono.nota, Tono.fuerte, .6));
+
+  /// Los pasos vacíos
+  static LinearGradient paso(bool claro) {
+    final c = claro ? Tono.apagado2 : Tono.apagado;
+    return _de(_entre(c, Tono.fuerte, .18), _entre(c, Tono.fondo, .3));
+  }
+}
+
 ThemeData tema() {
   final lados = OutlineInputBorder(
     borderRadius: BorderRadius.circular(10),

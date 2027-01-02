@@ -35,7 +35,7 @@ class _MixerState extends State<Mixer> {
         Row(
           children: [
             _tira(
-              color: Tono.tiraMaster,
+              fondo: Degradado.tira(true),
               arriba: const SizedBox(
                 height: 44,
                 child: Center(
@@ -95,7 +95,7 @@ class _MixerState extends State<Mixer> {
     return Opacity(
       opacity: e.proyecto['suena'][i] ? 1 : .5,
       child: _tira(
-        color: Tono.tira,
+        fondo: Degradado.tira(false),
         arriba: Semantics(
           button: true,
           selected: i == e.canal,
@@ -106,7 +106,7 @@ class _MixerState extends State<Mixer> {
               height: 44,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(color: i == e.canal ? Tono.texto : Tono.boton, borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(gradient: Degradado.nombre(i == e.canal), borderRadius: BorderRadius.circular(8)),
               child: Text(
                 nombre,
                 maxLines: 1,
@@ -135,7 +135,7 @@ class _MixerState extends State<Mixer> {
   }
 
   Widget _tira({
-    required Color color,
+    required Gradient fondo,
     required Widget arriba,
     required Widget paneo,
     required String etiqueta,
@@ -143,22 +143,39 @@ class _MixerState extends State<Mixer> {
     required int medidor,
     required ValueChanged<double> alMover,
     required Widget abajo,
-  }) => Container(
-    width: 92,
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        arriba,
-        paneo,
-        _Fader(etiqueta: etiqueta, valor: valor.toDouble(), canal: medidor, pulso: e.pulso, alMover: alMover, alSoltar: e.confirmar),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Text(decibeles(valor), textAlign: TextAlign.center, maxLines: 1, style: const TextStyle(fontSize: 13)),
-        ),
-        abajo,
-      ],
+  }) => ClipRRect(
+    borderRadius: BorderRadius.circular(12),
+    child: ColoredBox(
+      color: fondo.colors.last,
+      child: Stack(
+        children: [
+          // Solo arriba: en una pieza tan alta, algunos equipos cortan el degradado
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 180,
+            child: DecoratedBox(decoration: BoxDecoration(gradient: fondo)),
+          ),
+          Container(
+            width: 92,
+            padding: const EdgeInsets.all(4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                arriba,
+                paneo,
+                _Fader(etiqueta: etiqueta, valor: valor.toDouble(), canal: medidor, pulso: e.pulso, alMover: alMover, alSoltar: e.confirmar),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(decibeles(valor), textAlign: TextAlign.center, maxLines: 1, style: const TextStyle(fontSize: 13)),
+                ),
+                abajo,
+              ],
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -228,7 +245,10 @@ class _DibujoFader extends CustomPainter {
     final x = t.width * .38, y = g / 2 + (1 - valor) * (t.height - g);
     RRect caja(double a, double b, double c, double d, double r) => RRect.fromLTRBR(a, b, c, d, Radius.circular(r));
     lienzo.drawRRect(caja(x - 3, g / 2, x + 3, t.height - g / 2, 3), Paint()..color = const Color(0xff000000));
-    lienzo.drawRRect(caja(x - 3, y, x + 3, t.height - g / 2, 3), Paint()..color = Tono.fuerte);
+    lienzo.drawRRect(
+      caja(x - 3, y, x + 3, t.height - g / 2, 3),
+      Paint()..shader = Degradado.nota.createShader(Rect.fromLTRB(0, g / 2, t.width, t.height - g / 2)),
+    );
     lienzo.drawRRect(caja(x - 18, y - g / 2, x + 18, y + g / 2, 6), Paint()..color = Tono.texto);
     lienzo.drawRect(Rect.fromLTRB(x - 12, y - 1, x + 12, y + 1), Paint()..color = Tono.fuerte);
     final m = caja(t.width - 20, 4, t.width - 10, t.height - 4, 5), nivel = pulso.niveles[canal];
