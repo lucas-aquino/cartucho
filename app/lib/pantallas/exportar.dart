@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../estudio.dart';
+import '../iconos.dart';
 import '../motor.dart';
 import '../piezas.dart';
 import '../tema.dart';
@@ -19,8 +20,9 @@ const _opciones = <(String, String, Map<Object, String>, String?)>[
 ];
 
 class Exportar extends StatefulWidget {
-  const Exportar(this.e, {super.key});
+  const Exportar(this.e, {super.key, required this.alVolver});
   final Estudio e;
+  final VoidCallback alVolver;
 
   @override
   State<Exportar> createState() => _ExportarState();
@@ -95,7 +97,7 @@ class _ExportarState extends State<Exportar> {
     final v = _avance;
     return Pagina(
       children: [
-        const Titulo('Exportar'),
+        Titulo('Exportar', alVolver: widget.alVolver),
         Seccion(
           children: [
             TextField(
@@ -141,15 +143,24 @@ class _ExportarState extends State<Exportar> {
 }
 
 class Titulo extends StatelessWidget {
-  const Titulo(this.texto, {super.key});
+  const Titulo(this.texto, {super.key, required this.alVolver});
   final String texto;
+  final VoidCallback alVolver;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-    child: Semantics(
-      header: true,
-      child: Text(texto, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: -1)),
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Row(
+      spacing: 12,
+      children: [
+        Boton(etiqueta: 'Volver', alTocar: alVolver, child: const Dibujo(Icono.izquierda)),
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(texto, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: -1)),
+          ),
+        ),
+      ],
     ),
   );
 }

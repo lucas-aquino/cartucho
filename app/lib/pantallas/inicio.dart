@@ -10,11 +10,12 @@ import '../piezas.dart';
 import '../tema.dart';
 
 class Inicio extends StatefulWidget {
-  const Inicio(this.e, {super.key, required this.alAbrir});
+  const Inicio(this.e, {super.key, required this.alAbrir, required this.alExportar, required this.alAjustes});
   final Estudio e;
 
   /// Se abrió un proyecto: toca ir al rack
   final VoidCallback alAbrir;
+  final VoidCallback alExportar, alAjustes;
 
   @override
   State<Inicio> createState() => _InicioState();
@@ -82,13 +83,16 @@ class _InicioState extends State<Inicio> {
     final recientes = e.almacen.recientes;
     return Pagina(
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 12, 0, 12),
           child: Row(
             children: [
-              Logo(lado: 48),
-              SizedBox(width: 12),
-              Text('Cartucho', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w600, letterSpacing: -1.2)),
+              const Logo(lado: 48),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('Cartucho', maxLines: 1, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w600, letterSpacing: -1.2)),
+              ),
+              Boton(etiqueta: 'Configuración', alTocar: widget.alAjustes, child: const Dibujo(Icono.usuario)),
             ],
           ),
         ),
@@ -130,6 +134,8 @@ class _InicioState extends State<Inicio> {
                   ],
                 ),
               ),
+            const SizedBox(height: 6),
+            Renglon(icono: Icono.exportar, texto: 'Exportar', alTocar: widget.alExportar),
           ],
         ),
         Seccion(
