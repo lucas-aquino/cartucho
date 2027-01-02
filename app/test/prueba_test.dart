@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:cartucho/almacen.dart';
+import 'package:cartucho/controles.dart';
 import 'package:cartucho/estudio.dart';
 import 'package:cartucho/main.dart';
 import 'package:cartucho/motor.dart';
@@ -272,6 +273,84 @@ void main() {
     await t.tap(find.byTooltip('Eliminar instrumento'));
     await t.pump();
     expect((e.proyecto['ch'] as List).length, 8);
+    expect(t.takeException(), null);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('LFO, ecualizador, voces, legato y pianito', (t) async {
+    final e = await abrirApp(t, const Size(400, 2000));
+    e.nuevo();
+    e.canal = 4;
+    await t.tap(find.byTooltip('Channel rack'));
+    await t.pump();
+    dynamic c() => e.proyecto['ch'][4];
+    Finder perilla(String n) => find.descendant(of: find.widgetWithText(Perilla, n), matching: find.byType(Slider));
+
+    await t.drag(perilla('Voces'), const Offset(60, 0));
+    await t.pump();
+    expect(c()['osc'][0]['uni'], greaterThan(1));
+    expect(c()['osc'][1]['uni'], 1, reason: 'cada oscilador tiene lo suyo');
+
+    await t.tap(find.bySemanticsLabel('LFO, apagado'));
+    await t.pump();
+    await t.tap(find.byTooltip('LFO: Triangular'));
+    await t.pump();
+    expect((c()['lfo']['on'], c()['lfo']['wave']), (true, 'tri'));
+    await t.tap(find.text('Pulso'));
+    await t.pump();
+    expect(c()['lfo']['dest'], 'duty');
+    final num antes = c()['lfo']['rate'];
+    await t.drag(perilla('Velocidad'), const Offset(40, 0));
+    await t.pump();
+    expect(c()['lfo']['rate'], greaterThan(antes));
+    expect(find.bySemanticsLabel('LFO, encendido'), findsOneWidget);
+
+    await t.tap(find.bySemanticsLabel('Ecualizador, apagado'));
+    await t.pump();
+    final curva = find.bySemanticsLabel(RegExp('Curva del ecualizador'));
+    final caja = t.getRect(curva);
+    await t.dragFrom(caja.topLeft + Offset(caja.width * log(250 / 40) / log(400), caja.height / 2), Offset(0, -caja.height / 4));
+    await t.pump();
+    expect(c()['eq'][0], greaterThan(4));
+    expect(c()['eq'][1], 0);
+    await t.tap(find.byTooltip('Deshacer'));
+    await t.pump();
+    expect(c()['eq'][0], 0, reason: 'un arrastre es un solo cambio');
+
+    await t.tap(find.text('Legato'));
+    await t.pump();
+    expect(c()['legato'], true);
+
+    // Dos dedos a la vez, y deslizar de una tecla a otra
+    final base = e.octava;
+    Offset en(String n) => t.getRect(find.bySemanticsLabel('Tecla $n')).bottomCenter - const Offset(0, 12);
+    final o = base ~/ 12 - 1;
+    final uno = await t.startGesture(en('C$o'), pointer: 5);
+    final dos = await t.startGesture(en('E$o'), pointer: 6);
+    expect(e.teclas.value, [base, base + 4]);
+    await dos.moveTo(en('F$o'));
+    expect(e.teclas.value, [base, base + 5]);
+    await uno.up();
+    await dos.up();
+    expect(e.teclas.value, isEmpty);
+    await t.tap(find.byTooltip('Una octava más grave'));
+    await t.pump();
+    expect(e.octava, base - 12);
+
+    // Las letras suenan mientras estén apretadas
+    await t.sendKeyDownEvent(LogicalKeyboardKey.keyX);
+    expect(e.teclas.value, [base - 10]);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.keyX);
+    expect(e.teclas.value, isEmpty);
+
+    // Lo nuevo se guarda y vuelve a abrir
+    final otro = motor();
+    otro.orden('abrir', {'texto': e.m.texto});
+    expect(otro.proyecto['ch'][4]['lfo']['wave'], 'tri');
+    expect(otro.proyecto['ch'][4]['legato'], true);
+    expect(otro.proyecto['ch'][4]['osc'][0]['uni'], c()['osc'][0]['uni']);
+    otro.cerrar();
     expect(t.takeException(), null);
     await t.pump(const Duration(seconds: 5));
     await t.pumpWidget(const SizedBox());

@@ -138,13 +138,16 @@ class Perilla extends StatelessWidget {
 
 /// Varias perillas en columnas, según el ancho que haya.
 class Perillas extends StatelessWidget {
-  const Perillas({super.key, required this.children});
+  const Perillas({super.key, required this.children, this.minimo});
+
+  /// Cuántas columnas, como poco. Tres entran si los nombres son cortos
+  final int? minimo;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, caja) {
-      final columnas = max(children.length == 3 ? 3 : 2, min(children.length, caja.maxWidth ~/ 170)),
+      final columnas = max(minimo ?? (children.length == 3 ? 3 : 2), min(children.length, caja.maxWidth ~/ 170)),
           ancho = (caja.maxWidth - (columnas - 1) * 14) / columnas;
       return Wrap(
         spacing: 14,

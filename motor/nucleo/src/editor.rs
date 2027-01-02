@@ -6,8 +6,9 @@
 //! en el historial. [`Orden::Confirmar`] lo anota al soltar.
 
 use crate::demos;
-use crate::proyecto::{nombre_de_patron, Arpegio, Bloque, Canal, Nota, Onda, Oscilador, Patron, Proyecto};
+use crate::proyecto::{nombre_de_patron, Arpegio, Bloque, Canal, Destino, Forma, Lfo, Nota, Onda, Oscilador, Patron, Proyecto};
 use crate::proyecto::{MAX_BEATS, MAX_CANALES, MAX_PASOS, MAX_PATRONES, MAX_TRACKS, NOTA_MAX, NOTA_MIN};
+use crate::proyecto::{MAX_DB, MAX_VOCES};
 use crate::secuenciador::{canal_suena, es_melodia, largo, track_suena, vuelta, Que};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -107,6 +108,15 @@ pub enum Orden {
     Oscilador {
         canal: usize,
         osc: usize,
+        campo: String,
+        valor: Value,
+        #[serde(default)]
+        vivo: bool,
+    },
+
+    /// Lo que es de todo el instrumento: el LFO, el ecualizador y el legato
+    Sonido {
+        canal: usize,
         campo: String,
         valor: Value,
         #[serde(default)]
@@ -753,6 +763,11 @@ impl Editor {
                 self.confirmar_salvo(vivo, r)?;
             }
 
+            Orden::Sonido { canal, campo, valor, vivo } => {
+                ajustar_canal(self.canal(canal)?, &campo, &valor)?;
+                self.confirmar_salvo(vivo, r)?;
+            }
+
             Orden::AgregarPatron => {
                 let mut n = self.p.patrones.len();
                 if n >= MAX_PATRONES {
@@ -1068,10 +1083,16 @@ fn canal_nuevo(numero: usize) -> Canal {
         barrido: 0.,
         vibrato: 0.,
         arpegio: Arpegio::Ninguno,
+        voces: 1,
+        apertura: 12.,
     };
     Canal {
         nombre: format!("Canal {numero}"),
         osciladores: [osc(true, Onda::Cuadrada, 1.), osc(false, Onda::Cuadrada, 0.6), osc(false, Onda::Triangular, 0.6)],
+        lfo: Lfo::default(),
+        bandas: [0.; 3],
+        legato: false,
+        deslizar: 0.,
         base: 60,
         paneo: 0.,
         volumen: 0.5,
@@ -1099,6 +1120,31 @@ fn ajustar(o: &mut Oscilador, campo: &str, valor: &Value, otros: bool) -> R {
         "release" => o.liberacion = n(0.01, 2.)?,
         "slide" => o.barrido = n(-36., 36.)?,
         "vib" => o.vibrato = n(0., 1.)?,
+        "uni" => o.voces = n(1., MAX_VOCES as f64)?.round() as usize,
+        "det" => o.apertura = n(0., 100.)?.round(),
+        _ => return Err("campo"),
+    }
+    Ok(())
+}
+
+fn ajustar_canal(c: &mut Canal, campo: &str, valor: &Value) -> R {
+    let n = |min: f64, max: f64| valor.as_f64().map(|v| v.clamp(min, max)).ok_or("valor");
+    let (si, clave) = (valor.as_bool().ok_or("valor"), valor.as_str());
+    match campo {
+        "lfo.on" => c.lfo.encendido = si?,
+        "lfo.wave" => {
+            c.lfo.forma = clave.and_then(Forma::de).ok_or("valor")?;
+            c.lfo.encendido = true;
+        }
+        "lfo.dest" => c.lfo.destino = clave.and_then(Destino::de).ok_or("valor")?,
+        "lfo.rate" => c.lfo.velocidad = n(0.1, 20.)?,
+        "lfo.depth" => c.lfo.cantidad = n(0., 1.)?,
+        "lfo.delay" => c.lfo.entrada = n(0., 2.)?,
+        "eq.0" => c.bandas[0] = n(-MAX_DB, MAX_DB)?,
+        "eq.1" => c.bandas[1] = n(-MAX_DB, MAX_DB)?,
+        "eq.2" => c.bandas[2] = n(-MAX_DB, MAX_DB)?,
+        "legato" => c.legato = si?,
+        "glide" => c.deslizar = n(0., 1.)?,
         _ => return Err("campo"),
     }
     Ok(())

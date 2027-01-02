@@ -36,6 +36,8 @@ class Motor {
       _tocar = l.lookupFunction<_TocarC, _TocarD>('cartucho_tocar'),
       _seguir = l.lookupFunction<_SeguirC, _SeguirD>('cartucho_seguir'),
       _probar = l.lookupFunction<_ProbarC, _ProbarD>('cartucho_probar'),
+      _tecla = l.lookupFunction<_TeclaC, _TeclaD>('cartucho_tecla'),
+      _suelta = l.lookupFunction<_SueltaC, _SueltaD>('cartucho_tecla_suelta'),
       _parar = l.lookupFunction<_SoloC, _SoloD>('cartucho_parar'),
       _cerrar = l.lookupFunction<_SoloC, _SoloD>('cartucho_cerrar'),
       _metronomo = l.lookupFunction<_MetC, _MetD>('cartucho_metronomo'),
@@ -58,6 +60,8 @@ class Motor {
   final _TocarD _tocar;
   final _SeguirD _seguir, _solo;
   final _ProbarD _probar;
+  final _TeclaD _tecla;
+  final _SueltaD _suelta;
   final _SoloD _parar, _cerrar, _soltar;
   final _ExpD _exportar;
   final _AvD _avance;
@@ -116,6 +120,10 @@ class Motor {
   void seguir(int que) => _seguir(_c, que);
   void parar() => _parar(_c);
   bool probar(int canal, int tono, {double largo = .24, double fuerza = 1}) => _probar(_c, canal, tono, fuerza, largo) != 0;
+
+  /// Aprieta una tecla: suena hasta [soltar]. Devuelve si hay salida de audio.
+  bool apretar(int canal, int tono, [double fuerza = 1]) => _tecla(_c, canal, tono, fuerza) != 0;
+  void soltar(int tono) => _suelta(_c, tono);
 
   /// Se oye solo ese instrumento, sin cambiar el proyecto. Con un número negativo, todos
   void solo(int canal) => _solo(_c, canal);
@@ -188,6 +196,10 @@ typedef _MetC = Void Function(_P, Uint32);
 typedef _MetD = void Function(_P, int);
 typedef _NivC = Void Function(_P, Pointer<Float>);
 typedef _NivD = void Function(_P, Pointer<Float>);
+typedef _TeclaC = Uint32 Function(_P, Size, Uint8, Double);
+typedef _TeclaD = int Function(_P, int, int, double);
+typedef _SueltaC = Void Function(_P, Uint8);
+typedef _SueltaD = void Function(_P, int);
 typedef _ExpC = Uint32 Function(_P, Pointer<Uint8>, Size);
 typedef _ExpD = int Function(_P, Pointer<Uint8>, int);
 typedef _AvC = Float Function(_P);

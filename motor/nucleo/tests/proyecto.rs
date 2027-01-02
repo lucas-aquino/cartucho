@@ -6,13 +6,28 @@ fn leer(n: &str) -> Value {
     serde_json::from_str(&fs::read_to_string(format!("{}/tests/proyectos/{n}", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap()
 }
 
+/// Saca lo que aquella versión todavía no tenía
+fn sin_lo_nuevo(mut v: Value) -> Value {
+    for c in v["ch"].as_array_mut().unwrap() {
+        for k in ["lfo", "eq", "legato", "glide"] {
+            assert!(c.as_object_mut().unwrap().remove(k).is_some());
+        }
+        for o in c["osc"].as_array_mut().unwrap() {
+            for k in ["uni", "det"] {
+                assert!(o.as_object_mut().unwrap().remove(k).is_some());
+            }
+        }
+    }
+    v
+}
+
 /// `*.web.json` es lo que la versión web entiende de cada archivo
 #[test]
 fn lee_lo_mismo_que_la_web() {
     for n in ["aventura", "dificil", "antiguo"] {
         let p = Proyecto::de_valor(&leer(&format!("{n}.json"))).unwrap();
         let web = leer(&format!("{n}.web.json"));
-        assert_eq!(p.a_valor(), web, "{n}");
+        assert_eq!(sin_lo_nuevo(p.a_valor()), web, "{n}");
         assert_eq!(Proyecto::de_valor(&web).unwrap(), p, "{n}: guardar y volver a abrir");
     }
 }

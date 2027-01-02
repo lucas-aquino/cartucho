@@ -230,6 +230,9 @@ const _ayuda = [
     'elige un patrón por su color y tócalo en un track: cae justo en ese beat. M silencia el track y S lo deja solo. Al alargar un bloque, '
         'el patrón se repite.',
   ),
+  ('Voces', 'suma copias del oscilador apenas desafinadas, para un sonido más ancho. Apertura es cuánto se desafinan.'),
+  ('LFO', 'un movimiento que se repite: sube y baja el tono o el volumen, o cambia el ancho del pulso. Entrada es cuánto tarda en aparecer.'),
+  ('Legato', 'las notas pegadas se unen sin volver a atacar. Deslizar es cuánto tarda en llegar de una nota a la otra.'),
   ('ADSR', 'arrastra los puntos. Con sostenido en 0 suena un golpe, sin liberación.'),
   ('Teclado', 'espacio toca o para; Z a M y Q a U tocan el instrumento elegido.'),
 ];

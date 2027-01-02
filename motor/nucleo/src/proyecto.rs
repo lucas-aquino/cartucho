@@ -75,6 +75,72 @@ impl Arpegio {
     }
 }
 
+/// Para sumar voces a un oscilador
+pub const MAX_VOCES: usize = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Forma {
+    Senoidal,
+    Triangular,
+    Cuadrada,
+    Sierra,
+    /// Un valor al azar por vuelta
+    Azar,
+}
+
+impl Forma {
+    const CLAVES: [(&'static str, Forma); 5] =
+        [("sin", Forma::Senoidal), ("tri", Forma::Triangular), ("sq", Forma::Cuadrada), ("saw", Forma::Sierra), ("rnd", Forma::Azar)];
+    pub fn de(s: &str) -> Option<Forma> {
+        Self::CLAVES.iter().find(|x| x.0 == s).map(|x| x.1)
+    }
+    pub fn clave(self) -> &'static str {
+        Self::CLAVES.iter().find(|x| x.1 == self).unwrap().0
+    }
+}
+
+/// Qué mueve el LFO
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Destino {
+    Tono,
+    Volumen,
+    /// El ancho de las ondas de pulso; las demás siguen igual
+    Pulso,
+}
+
+impl Destino {
+    const CLAVES: [(&'static str, Destino); 3] = [("pitch", Destino::Tono), ("vol", Destino::Volumen), ("duty", Destino::Pulso)];
+    pub fn de(s: &str) -> Option<Destino> {
+        Self::CLAVES.iter().find(|x| x.0 == s).map(|x| x.1)
+    }
+    pub fn clave(self) -> &'static str {
+        Self::CLAVES.iter().find(|x| x.1 == self).unwrap().0
+    }
+}
+
+/// Un movimiento lento que se repite, para todo el instrumento. Arranca con cada nota.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Lfo {
+    pub encendido: bool,
+    pub forma: Forma,
+    pub destino: Destino,
+    /// Vueltas por segundo
+    pub velocidad: f64,
+    pub cantidad: f64,
+    /// Segundos que tarda en llegar a toda su cantidad
+    pub entrada: f64,
+}
+
+impl Default for Lfo {
+    fn default() -> Lfo {
+        Lfo { encendido: false, forma: Forma::Senoidal, destino: Destino::Tono, velocidad: 5., cantidad: 0.2, entrada: 0. }
+    }
+}
+
+/// Graves, medios y agudos, en decibeles
+pub type Bandas = [f64; 3];
+pub const MAX_DB: f64 = 12.;
+
 /// Los tiempos van en segundos y los tonos en semitonos (`fino`, en centésimas de semitono).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Oscilador {
@@ -91,12 +157,22 @@ pub struct Oscilador {
     pub barrido: f64,
     pub vibrato: f64,
     pub arpegio: Arpegio,
+    /// De 1 a `MAX_VOCES`
+    pub voces: usize,
+    /// Cuánto se abren las voces hacia cada lado, en centésimas de semitono
+    pub apertura: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Canal {
     pub nombre: String,
     pub osciladores: [Oscilador; 3],
+    pub lfo: Lfo,
+    pub bandas: Bandas,
+    /// Las notas pegadas se ligan: la segunda sigue a la primera sin volver a atacar
+    pub legato: bool,
+    /// Segundos que tarda en llegar de un tono al otro al ligar
+    pub deslizar: f64,
     pub base: u8,
     pub paneo: f64,
     pub volumen: f64,
@@ -283,12 +359,26 @@ fn leer_osciladores(c: &Value) -> [Oscilador; 3] {
             barrido: n("slide", -36., 36., 0.),
             vibrato: n("vib", 0., 1., 0.),
             arpegio: o("arp").as_str().and_then(Arpegio::de).unwrap_or(Arpegio::Ninguno),
+            voces: redondear(numero(campo(x, "uni"), 1., MAX_VOCES as f64, 1.)) as usize,
+            apertura: redondear(numero(campo(x, "det"), 0., 100., 12.)),
         }
     });
     if !l.iter().any(|x| x.encendido) {
         l[0].encendido = true;
     }
     l
+}
+
+fn leer_lfo(x: &Value) -> Lfo {
+    let d = Lfo::default();
+    Lfo {
+        encendido: si(campo(x, "on")),
+        forma: campo(x, "wave").as_str().and_then(Forma::de).unwrap_or(d.forma),
+        destino: campo(x, "dest").as_str().and_then(Destino::de).unwrap_or(d.destino),
+        velocidad: numero(campo(x, "rate"), 0.1, 20., d.velocidad),
+        cantidad: numero(campo(x, "depth"), 0., 1., d.cantidad),
+        entrada: numero(campo(x, "delay"), 0., 2., d.entrada),
+    }
 }
 
 fn leer_notas(a: &[Value], largo: usize, version: f64) -> Vec<Nota> {
@@ -339,6 +429,10 @@ impl Proyecto {
             .map(|c| Canal {
                 nombre: Some(texto(campo(c, "name"), 14)).filter(|s| !s.is_empty()).unwrap_or("Canal".into()),
                 osciladores: leer_osciladores(c),
+                lfo: leer_lfo(campo(c, "lfo")),
+                bandas: std::array::from_fn(|i| numero(lista(campo(c, "eq")).get(i).unwrap_or(&NADA), -MAX_DB, MAX_DB, 0.)),
+                legato: si(campo(c, "legato")),
+                deslizar: numero(campo(c, "glide"), 0., 1., 0.),
                 base: redondear(numero(campo(c, "base"), NOTA_MIN, NOTA_MAX, 60.)) as u8,
                 paneo: numero(campo(c, "pan"), -1., 1., 0.),
                 volumen: numero(campo(c, "vol"), 0., 1., 0.6),
@@ -479,10 +573,14 @@ impl Canal {
             .map(|o| {
                 json!({"on": o.encendido, "wave": o.onda.clave(), "vol": n(o.volumen), "semi": n(o.semitonos), "fine": n(o.fino),
                     "attack": n(o.ataque), "decay": n(o.caida), "sus": n(o.sostenido), "release": n(o.liberacion),
-                    "slide": n(o.barrido), "vib": n(o.vibrato), "arp": o.arpegio.clave()})
+                    "slide": n(o.barrido), "vib": n(o.vibrato), "arp": o.arpegio.clave(),
+                    "uni": o.voces, "det": n(o.apertura)})
             })
             .collect();
-        json!({"name": self.nombre, "osc": osc, "base": self.base, "pan": n(self.paneo), "vol": n(self.volumen), "mute": self.silencio, "solo": self.solo})
+        let l = &self.lfo;
+        let lfo = json!({"on": l.encendido, "wave": l.forma.clave(), "dest": l.destino.clave(), "rate": n(l.velocidad), "depth": n(l.cantidad), "delay": n(l.entrada)});
+        json!({"lfo": lfo, "eq": self.bandas.map(n), "legato": self.legato, "glide": n(self.deslizar),
+            "name": self.nombre, "osc": osc, "base": self.base, "pan": n(self.paneo), "vol": n(self.volumen), "mute": self.silencio, "solo": self.solo})
     }
 }
 

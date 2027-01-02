@@ -264,3 +264,52 @@ class Plegable extends StatelessWidget {
     ),
   );
 }
+
+/// Unas pocas opciones a la vista, para elegir una.
+class Eleccion<T extends Object> extends StatelessWidget {
+  const Eleccion({super.key, required this.titulo, required this.valor, required this.opciones, required this.alElegir, this.fondo});
+  final String titulo;
+  final T valor;
+  final Map<T, String> opciones;
+  final ValueChanged<T>? alElegir;
+
+  /// El color de las que no están elegidas
+  final Color? fondo;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Text(titulo, style: const TextStyle(color: Tono.suave, fontSize: 14)),
+        Row(
+          spacing: 6,
+          children: [
+            for (final MapEntry(key: k, value: n) in opciones.entries)
+              Expanded(
+                child: Boton(
+                  etiqueta: '$titulo: $n',
+                  globo: false,
+                  ancho: double.infinity,
+                  marcado: k == valor,
+                  color: k == valor ? Tono.rojo : fondo,
+                  alTocar: alElegir == null ? null : () => alElegir!(k),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      n,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+}

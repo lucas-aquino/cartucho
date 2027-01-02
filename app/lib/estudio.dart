@@ -22,7 +22,7 @@ class Estudio extends ChangeNotifier {
   String? abierto;
   int patron = 0, canal = 0;
 
-  /// La pestaña del oscilador que se edita
+  /// La pestaña del instrumento: los tres osciladores, el LFO y el ecualizador
   int osc = 0;
 
   /// Lo que se oye ahora
@@ -265,14 +265,51 @@ class Estudio extends ChangeNotifier {
     if (sonando && suenaCancion != antes) m.seguir(_que);
   }
 
-  /// Una tecla de la computadora toca el instrumento elegido: [cual] son semitonos desde la octava de sus notas
-  void tecla(int cual) {
+  /// Desde qué nota está el pianito: la octava de las notas del instrumento, o la que se eligió
+  int get octava {
+    if (_octava case (final c, final o) when c == canal) return o;
     var bajo = 127;
     for (final x in patrones[patron]['d'][canal]) {
       if (x != null) bajo = min(bajo, (x[0] as num).round());
     }
     if (bajo == 127) bajo = (proyecto['ch'][canal]['base'] as num).round();
-    sonar((bajo ~/ 12 * 12).clamp(24, 84) + cual);
+    return (bajo ~/ 12 * 12).clamp(24, 84);
+  }
+
+  (int, int)? _octava;
+  void moverOctava(int cuantas) {
+    _octava = (canal, (octava + cuantas * 12).clamp(24, 84));
+    notifyListeners();
+  }
+
+  /// Las teclas apretadas, en orden. Suenan hasta soltarlas
+  final teclas = ValueNotifier(const <int>[]);
+
+  void apretar(int tono) {
+    if (teclas.value.contains(tono)) return;
+    teclas.value = [...teclas.value, tono];
+    if (!m.apretar(canal, tono)) decir('No se pudo abrir la salida de audio. ${m.error}');
+    pulso.despertar();
+  }
+
+  void soltar(int tono) {
+    if (_cerrado) return;
+    final l = teclas.value;
+    if (!l.contains(tono)) return;
+    teclas.value = [
+      for (final t in l)
+        if (t != tono) t,
+    ];
+    // Con legato, al levantar la última vuelve a la que seguía apretada
+    if (l.length > 1 && l.last == tono && proyecto['ch'][canal]['legato']) m.apretar(canal, teclas.value.last);
+    m.soltar(tono);
+  }
+
+  bool _cerrado = false;
+
+  void soltarTodas() {
+    teclas.value.forEach(m.soltar);
+    teclas.value = const [];
   }
 
   /// Hace sonar un instrumento. Mientras se reproduce no, para no ensuciar lo que suena
@@ -286,13 +323,13 @@ class Estudio extends ChangeNotifier {
   }
 
   /// Para escuchar un cambio en el sonido: lo que dure hasta llegar al sostenido
-  void probarSonido() {
+  void probarSonido([double minimo = 0]) {
     final prendidos = [
       for (final o in proyecto['ch'][canal]['osc'])
         if (o['on']) o,
     ];
     final tonal = prendidos.any((o) => o['sus'] > 0);
-    probar(canal, tonal ? (prendidos.map((o) => (o['attack'] + o['decay']) as num).reduce(max) + .15).clamp(.25, 1.5).toDouble() : .12);
+    probar(canal, tonal ? max(minimo, (prendidos.map((o) => (o['attack'] + o['decay']) as num).reduce(max) + .15).clamp(.25, 1.5).toDouble()) : .12);
   }
 
   /// Tocar el nombre en el rack: el que ya estaba elegido queda solo; otra vez, suenan todos
@@ -324,6 +361,9 @@ class Estudio extends ChangeNotifier {
     if (!vivo) probarSonido();
   }
 
+  /// Lo que es de todo el instrumento: LFO, ecualizador y legato
+  void sonido(String campo, Object valor, {bool vivo = true}) => editar('sonido', {'canal': canal, 'campo': campo, 'valor': valor, 'vivo': vivo});
+
   /// Al soltar un control: anota en el historial lo que se fue cambiando
   void confirmar() => editar('confirmar');
 
@@ -347,8 +387,10 @@ class Estudio extends ChangeNotifier {
   @override
   void dispose() {
     guardarYa();
+    _cerrado = true;
     m.cerrar();
     aviso.dispose();
+    teclas.dispose();
     tema.dispose();
     pulso.dispose();
     super.dispose();

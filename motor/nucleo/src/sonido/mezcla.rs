@@ -1,6 +1,6 @@
 //! El mixer: junta las voces por canal, aplica volumen y paneo, y pasa todo por el limitador.
 
-use super::{Limitador, Pedido, Tablas, Voz};
+use super::{Ecualizador, Limitador, Pedido, Tablas, Voz};
 use crate::proyecto::{Canal, MAX_CANALES};
 use std::f64::consts::FRAC_PI_4;
 
@@ -19,6 +19,7 @@ pub struct Mezcla {
     tablas: Tablas,
     voces: Vec<Voz>,
     limitador: Limitador,
+    ecualizadores: [Ecualizador; MAX_CANALES],
     ahora: [Salida; MAX_CANALES],
     meta: [Salida; MAX_CANALES],
     master: f32,
@@ -35,6 +36,7 @@ impl Mezcla {
             tablas: Tablas::default(),
             voces: vec![Voz::LIBRE; VOCES],
             limitador: Limitador::nuevo(hz),
+            ecualizadores: Default::default(),
             ahora: Default::default(),
             meta: Default::default(),
             master: 0.,
@@ -51,6 +53,9 @@ impl Mezcla {
             let (a, v) = ((c.paneo + 1.) * FRAC_PI_4, c.volumen * c.volumen);
             *m = Salida { izq: (a.cos() * v) as f32, der: (a.sin() * v) as f32 };
         }
+        for (e, c) in self.ecualizadores.iter_mut().zip(canales) {
+            e.ajustar(&c.bandas, self.hz);
+        }
         self.meta_master = (master * 1.2) as f32;
         if de_golpe {
             self.ahora = self.meta;
@@ -59,8 +64,17 @@ impl Mezcla {
     }
 
     pub fn sonar(&mut self, p: &Pedido) {
-        for v in self.voces.iter_mut().filter(|v| v.cede_ante(p)) {
-            v.viva = false;
+        // Con legato, la nota que sigue toma la voz de la que está sonando: la de tono más cercano
+        let distancia = |v: &Voz| v.tono().abs_diff(p.tono);
+        let sigue = (0..VOCES).filter(|i| self.voces[*i].se_liga_con(p)).min_by_key(|i| distancia(&self.voces[*i]));
+        for (i, v) in self.voces.iter_mut().enumerate() {
+            if sigue != Some(i) && v.cede_ante(p) {
+                v.viva = false;
+            }
+        }
+        if let Some(i) = sigue {
+            self.voces[i].ligar(p, self.hz);
+            return;
         }
         // Si no queda ninguna libre, cede la más antigua
         let i = self
@@ -71,6 +85,11 @@ impl Mezcla {
         self.voces[i] = Voz::nueva(p, self.hz);
     }
 
+    /// Se levantó una tecla
+    pub fn soltar(&mut self, tono: u8, ahora: f64) {
+        self.voces.iter_mut().for_each(|v| v.soltar(tono, ahora));
+    }
+
     /// Golpe del metrónomo, que va aparte de los canales
     pub fn golpe(&mut self, inicio: f64, fuerte: bool) {
         self.reloj = Some((inicio, if fuerte { 2093. } else { 1397. }));
@@ -78,6 +97,7 @@ impl Mezcla {
 
     pub fn callar(&mut self) {
         self.voces.iter_mut().for_each(|v| v.viva = false);
+        self.ecualizadores.iter_mut().for_each(Ecualizador::callar);
         self.reloj = None;
     }
 
@@ -103,7 +123,9 @@ impl Mezcla {
                 hay = true;
             }
             let (s, m) = (&mut self.ahora[c], self.meta[c]);
-            if !hay {
+            if hay || self.ecualizadores[c].resuena() {
+                self.ecualizadores[c].procesar(&mut mono[..n]);
+            } else {
                 *s = m;
                 continue;
             }
