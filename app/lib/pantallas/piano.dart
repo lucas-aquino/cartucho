@@ -71,7 +71,7 @@ class Piano extends StatelessWidget {
   }
 
   List<Widget> _transporte(double alto, bool ancha) {
-    Widget b(String etiqueta, Icono i, VoidCallback? f, {bool? marcado, Color? color, Color tinta = Tono.crema}) {
+    Widget b(String etiqueta, Icono i, VoidCallback? f, {bool? marcado, Color? color, Color? tinta}) {
       final x = Boton(
         etiqueta: etiqueta,
         alto: alto,
@@ -79,13 +79,13 @@ class Piano extends StatelessWidget {
         marcado: marcado,
         color: color,
         alTocar: f,
-        child: Dibujo(i, color: marcado == true ? Tono.dorado : tinta),
+        child: Dibujo(i, color: marcado == true ? Tono.acento : tinta),
       );
       return ancha ? x : Expanded(child: x);
     }
 
     return [
-      b(e.sonando ? 'Parar' : 'Tocar', e.sonando ? Icono.parar : Icono.tocar, () => e.tocar(r.barra), color: Tono.dorado, tinta: Tono.sobreDorado),
+      b(e.sonando ? 'Parar' : 'Tocar', e.sonando ? Icono.parar : Icono.tocar, () => e.tocar(r.barra), color: Tono.acento, tinta: Tono.sobreAcento),
       b('Escuchar solo este instrumento', Icono.auriculares, e.alternarSoloUno, marcado: e.soloUno),
       b('Deshacer', Icono.deshacer, e.puedeDeshacer ? () => r.viajar(e.deshacer) : null),
       b('Rehacer', Icono.rehacer, e.puedeRehacer ? () => r.viajar(e.rehacer) : null),
@@ -112,21 +112,21 @@ class _Dibujante extends Dibujante {
       caja(px(s) - (compas ? 1 : 0), h0, compas ? 2 : 1, a.height, compas ? Tono.lineaCompas : (s % 4 == 0 ? Tono.lineaBeat : Tono.lineaPaso));
     }
     for (final n in notasConEco(r.patron, r.e.canal)) {
-      if (n.eco) caja(px(n.paso) + 1, py(n.tono), n.largo * ancho - 2, fila - 1, Tono.dorado.withValues(alpha: .32));
+      if (n.eco) caja(px(n.paso) + 1, py(n.tono), n.largo * ancho - 2, fila - 1, Tono.acento.withValues(alpha: .32));
     }
     // Lo que queda después del final del patrón
     caja(max(w0, px(r.largo)), h0, t.width, a.height, const Color(0x80000000));
     final suena = r.e.pulso.paso;
-    if (suena >= 0) caja(px(suena), h0, ancho, a.height, Tono.dorado.withValues(alpha: .22));
+    if (suena >= 0) caja(px(suena), h0, ancho, a.height, Tono.acento.withValues(alpha: .22));
     final alto = min(13.0, fila - 5);
     for (final n in notas) {
       final x = px(n.paso) + 1, w = n.largo * ancho - 2, y = py(n.tono), si = tomada(n);
       if (x > t.width || x + w < w0 || y > piso || y + fila < h0) continue;
-      caja(x, y, w, fila - 1, si ? Dibujante.blanco : Tono.dorado);
+      caja(x, y, w, fila - 1, si ? Dibujante.blanco : Tono.acento);
       caja(x, y, w, 3, si ? Tono.nota : Dibujante.guia);
       // El borde del que se tira para alargar
       if (w > 18) caja(x + w - 5, y + 6, 2, max(0, fila - 12), const Color(0x4d000000));
-      if (alto >= 9 && w > 34) texto(nombreDeNota(n.tono), x + 5, y + fila / 2 + 1, alto, Tono.sobreDorado);
+      if (alto >= 9 && w > 34) texto(nombreDeNota(n.tono), x + 5, y + fila / 2 + 1, alto, Tono.sobreAcento);
     }
   }
 
@@ -145,7 +145,7 @@ class _Dibujante extends Dibujante {
     l.restore();
     caja(0, piso, w0, alto, Tono.fondo);
     caja(0, piso, t.width, 1, Tono.borde);
-    texto('Vol.', 8, piso + alto / 2, 13, Tono.crema);
+    texto('Vol.', 8, piso + alto / 2, 13, Tono.texto);
   }
 
   @override
@@ -154,9 +154,9 @@ class _Dibujante extends Dibujante {
     caja(0, h0, w0, r.area.height, Tono.fondo);
     for (var n = _n1; n >= _n0; n--) {
       final negra = _semi.contains(n % 12), y = py(n), tocada = r.acto?.que == Que.tecla && r.acto!.tecla == n;
-      caja(0, y, w0 - 3, fila - 1, tocada ? Tono.dorado : (negra ? Tono.teclaNegra : const Color(0xfff4efe4)));
+      caja(0, y, w0 - 3, fila - 1, tocada ? Tono.acento : (negra ? Tono.teclaNegra : Tono.teclaBlanca));
       if (n % 12 == 0 || fila >= 17) {
-        texto(nombreDeNota(n), 7, y + fila / 2, (fila - 6).clamp(9.0, 13.0), negra && !tocada ? Tono.crema : const Color(0xff8e1b2e));
+        texto(nombreDeNota(n), 7, y + fila / 2, (fila - 6).clamp(9.0, 13.0), negra && !tocada ? Tono.texto : Tono.enTecla);
       }
     }
   }

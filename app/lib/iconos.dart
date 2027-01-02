@@ -62,9 +62,9 @@ enum Icono {
 }
 
 class Dibujo extends StatelessWidget {
-  const Dibujo(this.icono, {super.key, this.color = Tono.crema, this.lado = 24});
+  const Dibujo(this.icono, {super.key, this.color, this.lado = 24});
   final Icono icono;
-  final Color color;
+  final Color? color;
   final double lado;
 
   @override
@@ -73,6 +73,6 @@ class Dibujo extends StatelessWidget {
     'stroke-linecap="round" stroke-linejoin="round">${icono.dibujo}</svg>',
     width: lado,
     height: lado,
-    colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+    colorFilter: ColorFilter.mode(color ?? Tono.texto, BlendMode.srcIn),
   );
 }

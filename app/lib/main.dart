@@ -39,8 +39,8 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: e.tema,
-    builder: (_, granate, _) {
-      Tono.paleta = granate ? Paleta.granate : Paleta.negro;
+    builder: (_, elegido, _) {
+      Tono.paleta = elegido.paleta;
       return MaterialApp(title: 'Cartucho', debugShowCheckedModeBanner: false, theme: tema(), home: Marco(e));
     },
   );
@@ -234,7 +234,7 @@ class _MarcoState extends State<Marco> with SingleTickerProviderStateMixin, Widg
                   listenable: e,
                   builder: (_, _) => KeyedSubtree(
                     // Al cambiar de tema se dibuja todo de nuevo
-                    key: ValueKey(e.granate),
+                    key: ValueKey(e.tema.value),
                     child: switch (_ahora) {
                       Pantalla.inicio => Inicio(
                         e,
@@ -292,7 +292,7 @@ class _Aviso extends StatelessWidget {
     child: Container(
       constraints: const BoxConstraints(maxWidth: 460),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(color: Tono.crema, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: Tono.texto, borderRadius: BorderRadius.circular(10)),
       child: Text(
         texto,
         textAlign: TextAlign.center,
@@ -319,7 +319,7 @@ class _Barra extends StatelessWidget {
     constraints: parada ? const BoxConstraints(maxHeight: 240) : const BoxConstraints(maxWidth: 420),
     padding: EdgeInsets.all(parada ? 5 : 7),
     decoration: BoxDecoration(
-      color: const Color(0xf51b1517),
+      color: Tono.barra,
       borderRadius: BorderRadius.circular(32),
       border: Border.all(color: const Color(0x12ffffff)),
       boxShadow: const [BoxShadow(color: Color(0xaa000000), blurRadius: 24, offset: Offset(0, 6))],
@@ -341,7 +341,7 @@ class _Barra extends StatelessWidget {
                     height: 50,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: p == _marcada ? const Color(0x1fffffff) : null, borderRadius: BorderRadius.circular(25)),
-                    child: Dibujo(p.icono, color: p == _marcada ? Tono.dorado : Tono.crema, lado: 25),
+                    child: Dibujo(p.icono, color: p == _marcada ? Tono.acento : Tono.texto, lado: 25),
                   ),
                 ),
               ),

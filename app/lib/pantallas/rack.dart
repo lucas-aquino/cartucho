@@ -37,7 +37,7 @@ class Rack extends StatelessWidget {
                 style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: -.8),
               ),
             ),
-            const Text('BPM', style: TextStyle(color: Tono.suave, fontSize: 14)),
+            Text('BPM', style: TextStyle(color: Tono.suave, fontSize: 14)),
             const SizedBox(width: 8),
             Numero(etiqueta: 'Tempo en BPM', valor: (e.proyecto['bpm'] as num).round(), alCambiar: (v) => e.editar('bpm', {'valor': v})),
           ],
@@ -102,20 +102,20 @@ class _Transporte extends StatelessWidget {
             children: [
               Boton(
                 ancho: ancho,
-                color: Tono.dorado,
+                color: Tono.acento,
                 etiqueta: e.sonando ? 'Parar' : 'Tocar',
                 alTocar: e.tocar,
-                child: Dibujo(e.sonando ? Icono.parar : Icono.tocar, color: Tono.sobreDorado, lado: 28),
+                child: Dibujo(e.sonando ? Icono.parar : Icono.tocar, color: Tono.sobreAcento, lado: 28),
               ),
               const SizedBox(width: 6),
               Boton(
                 ancho: ancho,
-                color: e.cancion ? Tono.verde : Tono.dorado,
+                color: e.cancion ? Tono.cancion : Tono.acento,
                 etiqueta: e.cancion ? 'Suena la canción' : 'Suena el patrón',
                 alTocar: e.cambiarModo,
                 child: Text(
                   e.cancion ? 'C' : 'P',
-                  style: const TextStyle(color: Tono.sobreDorado, fontWeight: FontWeight.w600, fontSize: 20),
+                  style: TextStyle(color: Tono.sobreAcento, fontWeight: FontWeight.w600, fontSize: 20),
                 ),
               ),
               const SizedBox(width: 6),
@@ -220,7 +220,7 @@ class _Herramientas extends StatelessWidget {
         ancho: double.infinity,
         marcado: marcado,
         alTocar: f,
-        child: Dibujo(i, color: marcado == true ? Tono.dorado : Tono.crema),
+        child: Dibujo(i, color: marcado == true ? Tono.acento : Tono.texto),
       ),
     );
     return Row(
@@ -416,7 +416,7 @@ class _Nombre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tinta = elegido ? Tono.fondo : Tono.crema;
+    final tinta = elegido ? Tono.fondo : Tono.texto;
     return Semantics(
       button: true,
       selected: elegido,
@@ -434,8 +434,8 @@ class _Nombre extends StatelessWidget {
               margin: const EdgeInsets.symmetric(vertical: 3),
               padding: const EdgeInsets.symmetric(horizontal: 7),
               decoration: BoxDecoration(
-                color: elegido ? Tono.crema : Tono.boton,
-                border: Border.all(color: solo ? Tono.dorado : Tono.borde, width: solo ? 3 : 1),
+                color: elegido ? Tono.texto : Tono.boton,
+                border: Border.all(color: solo ? Tono.acento : Tono.borde, width: solo ? 3 : 1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -498,7 +498,7 @@ class _Cajitas extends CustomPainter {
           final letra = TextPainter(
             text: TextSpan(
               text: nombreDeNota((v[0] as num).round()),
-              style: const TextStyle(fontFamily: 'Geist', fontSize: 11, fontWeight: FontWeight.w600, color: Tono.crema),
+              style: TextStyle(fontFamily: 'Geist', fontSize: 11, fontWeight: FontWeight.w600, color: Tono.texto),
             ),
             textDirection: TextDirection.ltr,
           )..layout();
@@ -510,7 +510,7 @@ class _Cajitas extends CustomPainter {
         lienzo.drawRRect(
           r.deflate(1),
           Paint()
-            ..color = Tono.dorado
+            ..color = Tono.acento
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2,
         );
@@ -557,7 +557,7 @@ class _Melodia extends CustomPainter {
     }
     lienzo.drawRect(Rect.fromLTRB(largo * ancho, 0, t.width, t.height), Paint()..color = const Color(0x99000000));
     if (pulso.paso >= 0) {
-      lienzo.drawRect(Rect.fromLTWH(pulso.paso * ancho, 0, ancho, t.height), Paint()..color = Tono.dorado.withValues(alpha: .35));
+      lienzo.drawRect(Rect.fromLTWH(pulso.paso * ancho, 0, ancho, t.height), Paint()..color = Tono.acento.withValues(alpha: .35));
     }
     lienzo.restore();
   }

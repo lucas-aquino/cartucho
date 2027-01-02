@@ -114,7 +114,7 @@ class Util extends StatelessWidget {
     marcado: marcado,
     alTocar: alTocar,
     child: icono != null
-        ? Dibujo(icono!, color: marcado == true ? Tono.dorado : Tono.crema)
+        ? Dibujo(icono!, color: marcado == true ? Tono.acento : Tono.texto)
         : Text(letra!, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
   );
 }
@@ -352,7 +352,8 @@ class _GrillaState extends State<_Grilla> {
 abstract class Dibujante extends CustomPainter {
   Dibujante(this.r) : super(repaint: Listenable.merge([r, r.e.pulso]));
   final Rollo r;
-  static const guia = Color(0xfffff3cf), blanco = Color(0xffffffff);
+  static Color get guia => Tono.guia;
+  static Color get blanco => Tono.elegida;
 
   late Canvas l;
   late Size t;
@@ -438,13 +439,13 @@ abstract class Dibujante extends CustomPainter {
     final g = r.guia == null ? null : notas.where((n) => Rollo.clave(n) == r.guia).firstOrNull;
     bool tapa(int s) => g != null && px(s) > px(g.paso) - 24 && px(s) < max(px(g.fin) + 4, px(g.paso) + 62);
     for (var s = s0 - s0 % cada; s <= s1; s += cada) {
-      if (!tapa(s)) texto(numero(s), px(s) + 5, h0 / 2, 13, fuerte(s) ? Tono.crema : const Color(0xff8a7478));
+      if (!tapa(s)) texto(numero(s), px(s) + 5, h0 / 2, 13, fuerte(s) ? Tono.texto : Tono.numero);
     }
     final b = px(r.cabeza);
-    caja(b, 0, 2, piso, Tono.verde);
+    caja(b, 0, 2, piso, Tono.cancion);
     l.drawPath(
       Path()..addPolygon([Offset(b - 10, 0), Offset(b + 12, 0), Offset(b + 12, 8), Offset(b + 1, 19), Offset(b - 10, 8)], true),
-      _p..color = Tono.verde,
+      _p..color = Tono.cancion,
     );
     if (g != null) _guias(g);
     l.restore();
@@ -456,7 +457,7 @@ abstract class Dibujante extends CustomPainter {
     caja(a - 1, 0, 2, t.height, guia);
     caja(b - 1, 0, 2, t.height, guia);
     void cartel(String s, {bool alFinal = false}) {
-      final q = letra(s, 14, Tono.sobreDorado), w = q.width + 12;
+      final q = letra(s, 14, Tono.sobreAcento), w = q.width + 12;
       final x = (alFinal ? b - w : a).clamp(w0, max(w0, t.width - w)).toDouble();
       caja(x, 4, w, h0 - 8, guia);
       q.paint(l, Offset(x + 6, (h0 - q.height) / 2));

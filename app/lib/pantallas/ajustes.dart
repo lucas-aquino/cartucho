@@ -84,9 +84,9 @@ class _AjustesState extends State<Ajustes> {
               onChanged: (v) => e.usuario = v,
               onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
             ),
-            Eleccion(titulo: 'Tema', valor: e.granate, opciones: const {false: 'Negro', true: 'Granate'}, alElegir: (v) => e.granate = v),
+            Eleccion(titulo: 'Tema', valor: e.tema.value, opciones: {for (final t in Tema.values) t: t.nombre}, alElegir: e.elegirTema),
             const SizedBox(height: 14),
-            const Text('Visualizador', style: TextStyle(color: Tono.suave, fontSize: 14)),
+            Text('Visualizador', style: TextStyle(color: Tono.suave, fontSize: 14)),
             const SizedBox(height: 6),
             Desplegable(etiqueta: 'Visualizador', valor: e.visualizador, opciones: visualizadores.asMap(), alElegir: (i) => e.visualizador = i),
             const SizedBox(height: 6),
@@ -159,7 +159,7 @@ class _AjustesState extends State<Ajustes> {
                   title: const Text('Copia automática', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
                   subtitle: Text(
                     e.copia.fallo ? 'No se pudo copiar. Prueba con otra carpeta.' : 'Guarda tus proyectos también en una carpeta tuya.',
-                    style: TextStyle(color: e.copia.fallo ? Tono.dorado : Tono.suave, fontSize: 14),
+                    style: TextStyle(color: e.copia.fallo ? Tono.acento : Tono.suave, fontSize: 14),
                   ),
                 ),
               ),
@@ -184,7 +184,7 @@ class _AjustesState extends State<Ajustes> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: Tono.boton,
-                    border: Border.all(color: Tono.dorado, width: 2),
+                    border: Border.all(color: Tono.acento, width: 2),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
@@ -192,7 +192,7 @@ class _AjustesState extends State<Ajustes> {
                     children: [
                       Text(
                         ultimas.isEmpty ? 'Toca aquí' : '${_medidas.last.toStringAsFixed(1)} ms',
-                        style: const TextStyle(color: Tono.dorado, fontSize: 30, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: Tono.acento, fontSize: 30, fontWeight: FontWeight.w600),
                       ),
                       if (ultimas.isNotEmpty)
                         Text(
@@ -210,7 +210,7 @@ class _AjustesState extends State<Ajustes> {
                 child: Text(
                   '${s.hz} Hz · bloques de ${s.bloque} · ${s.cortes} cortes',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Tono.suave, fontSize: 14),
+                  style: TextStyle(color: Tono.suave, fontSize: 14),
                 ),
               ),
           ],
@@ -228,12 +228,12 @@ class _AjustesState extends State<Ajustes> {
                         children: [
                           TextSpan(
                             text: '$que: ',
-                            style: const TextStyle(color: Tono.crema, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: Tono.texto, fontWeight: FontWeight.w600),
                           ),
                           TextSpan(text: como),
                         ],
                       ),
-                      style: const TextStyle(color: Tono.suave, fontSize: 15, height: 1.4),
+                      style: TextStyle(color: Tono.suave, fontSize: 15, height: 1.4),
                     ),
                   ),
               ],

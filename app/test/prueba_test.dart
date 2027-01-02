@@ -770,7 +770,7 @@ void main() {
     t.view.physicalSize = const Size(412, 3000);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    addTearDown(() => Tono.paleta = Paleta.negro);
+    addTearDown(() => Tono.paleta = Paleta.violeta);
     final e = estudio();
     await t.pumpWidget(App(e));
     await t.tap(find.text('Proyecto nuevo'));
@@ -789,6 +789,7 @@ void main() {
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextField, 'Tu nombre'), ' Lu ');
     expect(e.usuario, 'Lu');
+    expect(Tono.fondo, const Color(0xff0b0720));
     await t.tap(find.text('Granate'));
     await t.pumpAndSettle();
     expect(Tono.fondo, Paleta.granate.fondo);
@@ -841,7 +842,7 @@ void main() {
     // Lo elegido queda para la próxima
     final otra = Almacen(carpeta);
     expect(otra.ajuste('exportar')['bits'], 24);
-    expect(otra.ajuste('tema'), 'granate');
+    expect(otra.ajuste('paleta'), 'granate');
     expect(otra.ajuste('usuario'), 'Lu');
     // Al cerrarse, la app también cierra el motor
     await t.pumpWidget(const SizedBox());

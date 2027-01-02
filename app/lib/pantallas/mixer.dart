@@ -86,7 +86,7 @@ class _MixerState extends State<Mixer> {
             ),
             child: Text(
               letra,
-              style: TextStyle(fontWeight: FontWeight.w600, color: puesto && color == Tono.dorado ? Tono.sobreDorado : Tono.crema),
+              style: TextStyle(fontWeight: FontWeight.w600, color: puesto && color == Tono.acento ? Tono.sobreAcento : Tono.texto),
             ),
           ),
         ),
@@ -106,12 +106,12 @@ class _MixerState extends State<Mixer> {
               height: 44,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(color: i == e.canal ? Tono.crema : Tono.boton, borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: i == e.canal ? Tono.texto : Tono.boton, borderRadius: BorderRadius.circular(8)),
               child: Text(
                 nombre,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: i == e.canal ? Tono.fondo : Tono.crema),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: i == e.canal ? Tono.fondo : Tono.texto),
               ),
             ),
           ),
@@ -128,7 +128,7 @@ class _MixerState extends State<Mixer> {
         alMover: (v) => e.editar('volumen', {'canal': i, 'valor': v, 'vivo': true}),
         abajo: Row(
           spacing: 4,
-          children: [boton('M', 'Silenciar', c['mute'], Tono.rojo, 'silencio'), boton('S', 'Solo', c['solo'], Tono.dorado, 'solo')],
+          children: [boton('M', 'Silenciar', c['mute'], Tono.fuerte, 'silencio'), boton('S', 'Solo', c['solo'], Tono.acento, 'solo')],
         ),
       ),
     );
@@ -228,9 +228,9 @@ class _DibujoFader extends CustomPainter {
     final x = t.width * .38, y = g / 2 + (1 - valor) * (t.height - g);
     RRect caja(double a, double b, double c, double d, double r) => RRect.fromLTRBR(a, b, c, d, Radius.circular(r));
     lienzo.drawRRect(caja(x - 3, g / 2, x + 3, t.height - g / 2, 3), Paint()..color = const Color(0xff000000));
-    lienzo.drawRRect(caja(x - 3, y, x + 3, t.height - g / 2, 3), Paint()..color = Tono.rojo);
-    lienzo.drawRRect(caja(x - 18, y - g / 2, x + 18, y + g / 2, 6), Paint()..color = Tono.crema);
-    lienzo.drawRect(Rect.fromLTRB(x - 12, y - 1, x + 12, y + 1), Paint()..color = Tono.rojo);
+    lienzo.drawRRect(caja(x - 3, y, x + 3, t.height - g / 2, 3), Paint()..color = Tono.fuerte);
+    lienzo.drawRRect(caja(x - 18, y - g / 2, x + 18, y + g / 2, 6), Paint()..color = Tono.texto);
+    lienzo.drawRect(Rect.fromLTRB(x - 12, y - 1, x + 12, y + 1), Paint()..color = Tono.fuerte);
     final m = caja(t.width - 20, 4, t.width - 10, t.height - 4, 5), nivel = pulso.niveles[canal];
     lienzo.drawRRect(m, Paint()..color = const Color(0xff000000));
     if (nivel <= 0) return;
@@ -239,10 +239,10 @@ class _DibujoFader extends CustomPainter {
     lienzo.drawRect(
       Rect.fromLTRB(m.left, m.bottom - m.height * nivel, m.right, m.bottom),
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
-          colors: [Tono.verde, Tono.dorado, Tono.nota],
+          colors: Tono.paleta.medidor,
           stops: [.4, .75, 1],
         ).createShader(m.outerRect),
     );
@@ -314,9 +314,9 @@ class _DibujoPaneo extends CustomPainter {
   void paint(Canvas lienzo, Size t) {
     final y = t.height / 2, medio = t.width / 2, x = medio + valor * (medio - 12);
     lienzo.drawRRect(RRect.fromLTRBR(8, y - 2, t.width - 8, y + 2, const Radius.circular(2)), Paint()..color = const Color(0xff000000));
-    lienzo.drawRect(Rect.fromLTRB(medio < x ? medio : x, y - 2, medio < x ? x : medio, y + 2), Paint()..color = Tono.rojo);
+    lienzo.drawRect(Rect.fromLTRB(medio < x ? medio : x, y - 2, medio < x ? x : medio, y + 2), Paint()..color = Tono.fuerte);
     lienzo.drawRect(Rect.fromLTRB(medio - 1, y - 6, medio + 1, y + 6), Paint()..color = Tono.borde);
-    lienzo.drawCircle(Offset(x, y), 7, Paint()..color = Tono.dorado);
+    lienzo.drawCircle(Offset(x, y), 7, Paint()..color = Tono.acento);
   }
 
   @override

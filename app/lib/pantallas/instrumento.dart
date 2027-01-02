@@ -77,7 +77,7 @@ class Instrumento extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: Tono.boton,
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
           ),
           child: switch (e.osc) {
             3 => _Modulacion(e),
@@ -223,7 +223,7 @@ class Instrumento extends StatelessWidget {
               Container(
                 width: 7,
                 height: 7,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: encendido ? Tono.dorado : Tono.borde),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: encendido ? Tono.acento : Tono.borde),
               ),
               Icon(e.eqAbierto ? Icons.expand_less : Icons.expand_more, color: Tono.suave),
             ],
@@ -255,11 +255,11 @@ class Instrumento extends StatelessWidget {
             Container(
               width: 7,
               height: 7,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: encendido ? Tono.dorado : Tono.borde),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: encendido ? Tono.acento : Tono.borde),
             ),
             Text(
               corto,
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: i == e.osc ? Tono.crema : Tono.suave),
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: i == e.osc ? Tono.texto : Tono.suave),
             ),
           ],
         ),
@@ -329,11 +329,11 @@ Widget _encender(String etiqueta, bool on, VoidCallback? alTocar) => Boton(
   etiqueta: etiqueta,
   ancho: 76,
   marcado: on,
-  color: on ? Tono.dorado : Tono.panel,
+  color: on ? Tono.acento : Tono.panel,
   alTocar: alTocar,
   child: Text(
     on ? 'On' : 'Off',
-    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: on ? Tono.sobreDorado : Tono.crema),
+    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: on ? Tono.sobreAcento : Tono.texto),
   ),
 );
 
@@ -354,7 +354,7 @@ class _Cuales extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        const Text('Osciladores', style: TextStyle(color: Tono.suave, fontSize: 14)),
+        Text('Osciladores', style: TextStyle(color: Tono.suave, fontSize: 14)),
         Row(
           spacing: 6,
           children: [
@@ -366,7 +366,7 @@ class _Cuales extends StatelessWidget {
                     globo: false,
                     ancho: double.infinity,
                     marcado: si,
-                    color: si ? Tono.rojo : Tono.panel,
+                    color: si ? Tono.fuerte : Tono.panel,
                     alTocar: activa && c['osc'][i]['on']
                         ? () {
                             e.sonido('$que.osc.$i', !si, vivo: false);
@@ -458,7 +458,7 @@ class _Modulacion extends StatelessWidget {
             escuchar();
           },
         ),
-        const Text('Mueve', style: TextStyle(color: Tono.suave, fontSize: 14)),
+        Text('Mueve', style: TextStyle(color: Tono.suave, fontSize: 14)),
         Knobs(
           children: [
             p('pitch', 'Tono', 36, 1, (v) => _conSigno(v, 'st'), trabas: const [-24, -12, 12, 24]),
@@ -703,7 +703,7 @@ class _EcualizadorState extends State<_Ecualizador> {
                     etiqueta: nombre,
                     ancho: ancho,
                     marcado: tipo == k,
-                    color: tipo == k ? Tono.rojo : Tono.panel,
+                    color: tipo == k ? Tono.fuerte : Tono.panel,
                     alTocar: () {
                       _poner('type', k, vivo: false);
                       e.probarSonido();
@@ -818,14 +818,14 @@ class _Curva extends CustomPainter {
     l.drawPath(
       curva,
       Paint()
-        ..color = Tono.dorado
+        ..color = Tono.acento
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
     // La elegida va arriba de las otras
     for (final i in [0, 1, 2]..sort((a, b) => (a == elegida ? 1 : 0) - (b == elegida ? 1 : 0))) {
       final p = punto(bandas[i], t), si = i == elegida;
-      l.drawCircle(p, si && agarrada ? 13 : 10, Paint()..color = si ? Tono.crema : Tono.dorado);
+      l.drawCircle(p, si && agarrada ? 13 : 10, Paint()..color = si ? Tono.texto : Tono.acento);
       final numero = TextPainter(
         text: TextSpan(
           text: '${i + 1}',
@@ -913,11 +913,11 @@ class _PianitoState extends State<Pianito> {
               globo: false,
               ancho: 76,
               marcado: legato,
-              color: legato ? Tono.dorado : null,
+              color: legato ? Tono.acento : null,
               alTocar: tonal ? () => e.sonido('legato', !legato, vivo: false) : null,
               child: Text(
                 'Legato',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: legato ? Tono.sobreDorado : Tono.crema),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: legato ? Tono.sobreAcento : Tono.texto),
               ),
             ),
             const SizedBox(width: 2),
@@ -991,14 +991,14 @@ class _PianitoState extends State<Pianito> {
         padding: const EdgeInsets.only(bottom: 8),
         alignment: Alignment.bottomCenter,
         decoration: BoxDecoration(
-          color: si ? Tono.dorado : (negra ? const Color(0xff1b0a0d) : const Color(0xfff4efe4)),
+          color: si ? Tono.acento : (negra ? Tono.teclaNegra : Tono.teclaBlanca),
           border: negra ? Border.all(color: Tono.borde) : null,
           borderRadius: const BorderRadius.vertical(bottom: Radius.circular(7)),
         ),
         child: !negra && tono % 12 == 0
             ? Text(
                 nombreDeNota(tono),
-                style: const TextStyle(color: Color(0xff8e1b2e), fontSize: 13, fontWeight: FontWeight.w600),
+                style: TextStyle(color: Tono.enTecla, fontSize: 13, fontWeight: FontWeight.w600),
               )
             : null,
       ),

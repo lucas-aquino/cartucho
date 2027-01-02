@@ -11,18 +11,7 @@ import '../piezas.dart';
 import '../rollo.dart';
 import '../tema.dart';
 
-const _colores = [
-  Color(0xfff0b429),
-  Color(0xffe8405c),
-  Color(0xff4fc46a),
-  Color(0xff5aa9e6),
-  Color(0xfff08a3c),
-  Color(0xffb38cf0),
-  Color(0xffff9fb0),
-  Color(0xff3fc4b8),
-];
-Color _color(int patron) => _colores[patron % 8];
-const _tinta = Color(0xff1b0a0d);
+Color _color(int patron) => Tono.paleta.patrones[patron % 8];
 
 /// La canción: los patrones puestos en tracks.
 class Cancion extends StatelessWidget {
@@ -61,9 +50,9 @@ class Cancion extends StatelessWidget {
             Boton(
               etiqueta: e.sonando ? 'Parar' : 'Tocar',
               alto: alto,
-              color: Tono.dorado,
+              color: Tono.acento,
               alTocar: () => e.tocar(r.desdeBarra),
-              child: Dibujo(e.sonando ? Icono.parar : Icono.tocar, color: Tono.sobreDorado),
+              child: Dibujo(e.sonando ? Icono.parar : Icono.tocar, color: Tono.sobreAcento),
             ),
             SizedBox(width: 72, child: Cuenta(e, quieta: () => r.desdeBarra)),
             Expanded(child: ancha ? paleta : const SizedBox()),
@@ -118,7 +107,7 @@ class _Paleta extends StatelessWidget {
                     e.patrones[i]['name'],
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _tinta, fontSize: 15, fontWeight: FontWeight.w600),
+                    style: TextStyle(color: Tono.tinta, fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
@@ -165,11 +154,11 @@ class _Dibujante extends Dibujante {
   /// El nombre en el ancho que haya: primero achica la letra y después recorta el medio, porque el final es lo que distingue
   static (String, double) _nombre(String s, double ancho) {
     for (var z = 13.0; z >= 9; z--) {
-      if (Dibujante.letra(s, z, _tinta).width <= ancho) return (s, z);
+      if (Dibujante.letra(s, z, Tono.tinta).width <= ancho) return (s, z);
     }
     for (var k = s.length - 3; k > 0; k--) {
       final c = '${s.substring(0, k)}…${s.substring(s.length - 2)}';
-      if (Dibujante.letra(c, 9, _tinta).width <= ancho) return (c, 9);
+      if (Dibujante.letra(c, 9, Tono.tinta).width <= ancho) return (c, 9);
     }
     return (s.substring(max(0, s.length - 2)), 9);
   }
@@ -196,8 +185,8 @@ class _Dibujante extends Dibujante {
       if (w > 20) {
         final (s, z) = _nombre(r.e.patrones[n.patron]['name'], w - 6);
         // Si el bloque empieza antes de lo que se ve, el nombre queda a la vista
-        final q = max(x, min(w0, x + w - Dibujante.letra(s, z, _tinta).width - 6));
-        texto(s, q + 4, y + (fila > 34 ? 12 : fila / 2 + 1), z, _tinta);
+        final q = max(x, min(w0, x + w - Dibujante.letra(s, z, Tono.tinta).width - 6));
+        texto(s, q + 4, y + (fila > 34 ? 12 : fila / 2 + 1), z, Tono.tinta);
       }
     }
   }
@@ -220,7 +209,7 @@ class _Dibujante extends Dibujante {
           y + (m.fila + .5) * fila - grueso / 2,
           max(1, (b - a) * paso - (paso > 2 ? 1 : 0)),
           grueso,
-          _tinta.withValues(alpha: .8 * c),
+          Tono.tinta.withValues(alpha: .8 * c),
         );
       }
     }
@@ -234,16 +223,16 @@ class _Dibujante extends Dibujante {
       final y = py(n);
       if (y > piso || y + r.fila < h0) continue;
       caja(0, y, w0 - 3, r.fila - 1, Tono.teclaNegra);
-      texto('Track ${n + 1}', 3, y + 10, 12, Tono.crema);
+      texto('Track ${n + 1}', 3, y + 10, 12, Tono.texto);
       for (final (letra, si, x, fondo, tinta) in [
-        ('M', r.e.proyecto['tm'][n] == true, 1.0, Tono.nota, Dibujante.blanco),
-        ('S', r.e.proyecto['ts'][n] == true, 29.0, Tono.dorado, _tinta),
+        ('M', r.e.proyecto['tm'][n] == true, 1.0, Tono.fuerte, Dibujante.blanco),
+        ('S', r.e.proyecto['ts'][n] == true, 29.0, Tono.acento, Tono.tinta),
       ]) {
         l.drawRRect(
           RRect.fromRectAndRadius(Rect.fromLTWH(x, y + 18, 26, alto), const Radius.circular(6)),
           Paint()..color = si ? fondo : Tono.interruptor,
         );
-        final q = Dibujante.letra(letra, 13, si ? tinta : Tono.crema);
+        final q = Dibujante.letra(letra, 13, si ? tinta : Tono.texto);
         q.paint(l, Offset(x + 13 - q.width / 2, y + 18 + (alto - q.height) / 2));
       }
     }

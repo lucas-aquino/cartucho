@@ -10,7 +10,28 @@ class Logo extends StatelessWidget {
   final double lado;
 
   @override
-  Widget build(BuildContext context) => SvgPicture.asset('recursos/logo.svg', width: lado, height: lado, excludeFromSemantics: true);
+  Widget build(BuildContext context) => SvgPicture(
+    SvgAssetLoader('recursos/logo.svg', colorMapper: Tono.paleta == Paleta.violeta ? const _LogoVioleta() : null),
+    width: lado,
+    height: lado,
+    excludeFromSemantics: true,
+  );
+}
+
+/// El logo es rojo: con el tema violeta cambia de color.
+class _LogoVioleta extends ColorMapper {
+  const _LogoVioleta();
+  static const _por = {
+    0xff7d1a2d: Color(0xff3a1f78),
+    0xfff0b429: Color(0xffd1b8ff),
+    0xffc42f49: Color(0xff6a2fc8),
+    0xffe8566d: Color(0xff9d71e8),
+    0xfff7ebe0: Color(0xffe2d5f8),
+    0xff1b0a0d: Color(0xff0b0720),
+  };
+
+  @override
+  Color substitute(String? id, String elemento, String atributo, Color color) => _por[color.toARGB32()] ?? color;
 }
 
 /// Un botón cuadrado, con icono o texto.
@@ -60,7 +81,7 @@ class Boton extends StatelessWidget {
               color: color ?? Tono.boton,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
-                side: BorderSide(color: marcado == true ? Tono.dorado : color ?? Tono.borde),
+                side: BorderSide(color: marcado == true ? Tono.acento : color ?? Tono.borde),
               ),
               child: InkWell(
                 onTap: alTocar,
@@ -96,7 +117,7 @@ class Renglon extends StatelessWidget {
       color: Tono.boton,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: marcado ? Tono.dorado : Tono.borde),
+        side: BorderSide(color: marcado ? Tono.acento : Tono.borde),
       ),
       child: InkWell(
         onTap: alTocar,
@@ -116,7 +137,7 @@ class Renglon extends StatelessWidget {
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                 ),
-                if (detalle != null) ...[const SizedBox(width: 10), Text(detalle!, style: const TextStyle(fontSize: 13, color: Tono.suave))],
+                if (detalle != null) ...[const SizedBox(width: 10), Text(detalle!, style: TextStyle(fontSize: 13, color: Tono.suave))],
               ],
             ),
           ),
@@ -162,7 +183,7 @@ class Desplegable<T> extends StatelessWidget {
           value: valor,
           isExpanded: true,
           dropdownColor: Tono.boton,
-          style: const TextStyle(fontFamily: 'Geist', color: Tono.crema, fontSize: 16),
+          style: TextStyle(fontFamily: 'Geist', color: Tono.texto, fontSize: 16),
           items: [
             for (final MapEntry(key: k, value: n) in opciones.entries)
               DropdownMenuItem(
@@ -244,7 +265,7 @@ class Cuenta extends StatelessWidget {
     builder: (_, _) {
       final p = e.pulso.posicion, seg = (p < 0 ? quieta?.call() ?? 0 : p) * 15 ~/ (e.proyecto['bpm'] as num);
       final numeros = TextStyle(
-        color: e.metronomo ? Tono.dorado : Tono.crema,
+        color: e.metronomo ? Tono.acento : Tono.texto,
         fontWeight: FontWeight.w600,
         fontSize: 16,
         height: 1.2,
@@ -279,8 +300,8 @@ class Plegable extends StatelessWidget {
       childrenPadding: const EdgeInsets.symmetric(vertical: 8),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       shape: const Border(),
-      iconColor: Tono.dorado,
-      textColor: Tono.crema,
+      iconColor: Tono.acento,
+      textColor: Tono.texto,
       children: children,
     ),
   );
@@ -304,7 +325,7 @@ class Eleccion<T extends Object> extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        Text(titulo, style: const TextStyle(color: Tono.suave, fontSize: 14)),
+        Text(titulo, style: TextStyle(color: Tono.suave, fontSize: 14)),
         Row(
           spacing: 6,
           children: [
@@ -315,7 +336,7 @@ class Eleccion<T extends Object> extends StatelessWidget {
                   globo: false,
                   ancho: double.infinity,
                   marcado: k == valor,
-                  color: k == valor ? Tono.rojo : fondo,
+                  color: k == valor ? Tono.fuerte : fondo,
                   alTocar: alElegir == null ? null : () => alElegir!(k),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),

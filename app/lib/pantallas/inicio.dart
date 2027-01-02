@@ -92,7 +92,7 @@ class _InicioState extends State<Inicio> {
               const Expanded(
                 child: Text('Cartucho', maxLines: 1, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w600, letterSpacing: -1.2)),
               ),
-              Boton(etiqueta: 'Configuración', alTocar: widget.alAjustes, child: const Dibujo(Icono.usuario)),
+              Boton(etiqueta: 'Configuración', alTocar: widget.alAjustes, child: Dibujo(Icono.usuario)),
             ],
           ),
         ),
@@ -127,9 +127,9 @@ class _InicioState extends State<Inicio> {
                     const SizedBox(width: 6),
                     Boton(
                       etiqueta: 'Guardar con ese nombre',
-                      color: Tono.dorado,
+                      color: Tono.acento,
                       alTocar: _guardarComo,
-                      child: const Dibujo(Icono.guardar, color: Tono.sobreDorado),
+                      child: Dibujo(Icono.guardar, color: Tono.sobreAcento),
                     ),
                   ],
                 ),
@@ -141,7 +141,7 @@ class _InicioState extends State<Inicio> {
         Seccion(
           titulo: 'Recientes',
           children: [
-            if (recientes.isEmpty) const Text('Tus proyectos van a aparecer aquí.', style: TextStyle(color: Tono.suave)),
+            if (recientes.isEmpty) Text('Tus proyectos van a aparecer aquí.', style: TextStyle(color: Tono.suave)),
             for (final f in recientes)
               Padding(
                 key: ValueKey(f.id),
@@ -160,7 +160,7 @@ class _InicioState extends State<Inicio> {
                     _seguro == f.id
                         ? Boton(
                             etiqueta: 'Eliminar ${f.nombre} para siempre',
-                            color: Tono.rojo,
+                            color: Tono.fuerte,
                             ancho: 92,
                             alTocar: () {
                               _seguro = null;

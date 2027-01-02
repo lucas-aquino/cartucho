@@ -148,15 +148,7 @@ class _VisualizadorState extends State<Visualizador> {
 class _Pintor extends CustomPainter {
   _Pintor(this.v) : super(repaint: v._cuadro);
   final _VisualizadorState v;
-  static const _calor = [
-    Color(0xff6b2035),
-    Color(0xff6b2035),
-    Color(0xffa82b45),
-    Color(0xffe8405d),
-    Color(0xfff08a3c),
-    Color(0xfff0b42a),
-    Color(0xffffe9a8),
-  ];
+  static List<Color> get _calor => Tono.paleta.espectro;
 
   @override
   void paint(Canvas l, Size t) {
@@ -171,7 +163,7 @@ class _Pintor extends CustomPainter {
       l.drawPath(
         c,
         Paint()
-          ..color = Tono.dorado
+          ..color = Tono.acento
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
           ..strokeJoin = StrokeJoin.round,
@@ -197,13 +189,13 @@ class _Pintor extends CustomPainter {
         final n = max(6, w ~/ 10), b = v._calcular(n), s = w / n;
         for (var i = 0; i < n; i++) {
           for (var k = 0; k < max(1, (b[i] * 8).round()); k++) {
-            caja(i * s + 1, h - (k + 1) * h / 8 + 1, s - 2, h / 8 - 1, k > 5 ? Tono.nota : Tono.dorado);
+            caja(i * s + 1, h - (k + 1) * h / 8 + 1, s - 2, h / 8 - 1, k > 5 ? Tono.nota : Tono.acento);
           }
         }
       case 3:
         final n = max(4, w ~/ 12), b = v._calcular(n), s = w / 2 / n;
         for (var i = 0; i < n; i++) {
-          final y = max(1.0, b[i] * (h / 2 - 3)), c = i.isOdd ? Tono.nota : Tono.dorado;
+          final y = max(1.0, b[i] * (h / 2 - 3)), c = i.isOdd ? Tono.nota : Tono.acento;
           caja(w / 2 + i * s + .5, h / 2 - y, s - 1, y * 2, c);
           caja(w / 2 - (i + 1) * s + .5, h / 2 - y, s - 1, y * 2, c);
         }
@@ -219,7 +211,7 @@ class _Pintor extends CustomPainter {
         final n = (v.e.proyecto['ch'] as List).length, s = w / n;
         for (var i = 0; i < n; i++) {
           final y = max(2.0, (v._quieto ? 0 : v.e.pulso.niveles[i]) * (h - 4));
-          caja(i * s + 1, h - y, max(1, s - 2), y, i == v.e.canal ? Tono.dorado : Tono.nota);
+          caja(i * s + 1, h - y, max(1, s - 2), y, i == v.e.canal ? Tono.acento : Tono.nota);
         }
     }
   }

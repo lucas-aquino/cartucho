@@ -121,18 +121,18 @@ class _ExportarState extends State<Exportar> {
                 ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Text(_resumen, style: const TextStyle(color: Tono.suave, fontSize: 15)),
+              child: Text(_resumen, style: TextStyle(color: Tono.suave, fontSize: 15)),
             ),
             Boton(
               etiqueta: 'Exportar archivo',
               globo: false,
               ancho: double.infinity,
               alto: 58,
-              color: Tono.dorado,
+              color: Tono.acento,
               alTocar: v == null ? _exportar : null,
               child: Text(
                 v == null ? 'Exportar' : '${(v * 100).round()} %',
-                style: const TextStyle(color: Tono.sobreDorado, fontSize: 18, fontWeight: FontWeight.w600),
+                style: TextStyle(color: Tono.sobreAcento, fontSize: 18, fontWeight: FontWeight.w600),
               ),
             ),
           ],

@@ -100,7 +100,7 @@ class Perilla extends StatelessWidget {
                 nombre,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Tono.suave, fontSize: 14),
+                style: TextStyle(color: Tono.suave, fontSize: 14),
               ),
             ),
             if (texto != null) Text(texto!(valor), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
@@ -109,13 +109,13 @@ class Perilla extends StatelessWidget {
         SliderTheme(
           data: SliderThemeData(
             trackHeight: 4,
-            thumbColor: Tono.dorado,
-            activeTrackColor: Tono.rojo,
+            thumbColor: Tono.acento,
+            activeTrackColor: Tono.fuerte,
             inactiveTrackColor: Tono.apagado,
-            overlayShape: RoundSliderOverlayShape(overlayRadius: 18),
-            thumbShape: RoundSliderThumbShape(enabledThumbRadius: 9),
-            tickMarkShape: RoundSliderTickMarkShape(tickMarkRadius: 0),
-            padding: EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+            tickMarkShape: const RoundSliderTickMarkShape(tickMarkRadius: 0),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
           ),
           child: Semantics(
             label: nombre,
@@ -271,7 +271,7 @@ class _KnobState extends State<Knob> {
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.visible,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: si ? Tono.dorado : Tono.crema),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: si ? Tono.acento : Tono.texto),
                 ),
                 const SizedBox(height: 2),
                 CustomPaint(
@@ -288,7 +288,7 @@ class _KnobState extends State<Knob> {
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.visible,
-                  style: const TextStyle(fontSize: 13, color: Tono.suave),
+                  style: TextStyle(fontSize: 13, color: Tono.suave),
                 ),
               ],
             ),
@@ -315,7 +315,7 @@ class _DibujoDeKnob extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 4;
     c.drawArc(aro, empieza, vuelta, false, linea(Tono.apagado));
-    if ((v - cero).abs() > .001) c.drawArc(aro, empieza + vuelta * cero, vuelta * (v - cero), false, linea(Tono.rojo));
+    if ((v - cero).abs() > .001) c.drawArc(aro, empieza + vuelta * cero, vuelta * (v - cero), false, linea(Tono.fuerte));
     c.drawCircle(m, 17, Paint()..color = agarrada ? Tono.borde : Tono.panel);
     c.drawCircle(
       m,
@@ -325,7 +325,7 @@ class _DibujoDeKnob extends CustomPainter {
         ..style = PaintingStyle.stroke,
     );
     final hacia = Offset.fromDirection(empieza + vuelta * v);
-    c.drawLine(m + hacia * 6, m + hacia * 14, linea(agarrada ? Tono.crema : Tono.dorado)..strokeWidth = 3.5);
+    c.drawLine(m + hacia * 6, m + hacia * 14, linea(agarrada ? Tono.texto : Tono.acento)..strokeWidth = 3.5);
   }
 
   @override

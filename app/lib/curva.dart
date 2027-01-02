@@ -136,8 +136,8 @@ Paint relleno(double arriba, double abajo, [double opaco = 1]) => Paint()
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [
-      Tono.rojo.withValues(alpha: 0),
-      Tono.rojo.withValues(alpha: .6 * opaco),
+      Tono.fuerte.withValues(alpha: 0),
+      Tono.fuerte.withValues(alpha: .6 * opaco),
     ],
   ).createShader(Rect.fromLTRB(0, arriba, 1, abajo));
 
@@ -258,7 +258,7 @@ class _EditorDeMediaOndaState extends State<EditorDeMediaOnda> {
         ),
         Knobs(
           children: [
-            perilla('Lugar', t[i], 0, porciento, _seCorre(i, p.length), (p, v) => _correr(p, i, v), trabas: const [.5]),
+            perilla('Lugar', t[i], 0, porciento, _seCorre(i, p.length), (p, v) => _correr(p, i, v), trabas: [.5]),
             perilla('Nivel', p[i][1], 0, porciento, true, (p, v) => p[i][1] = v),
             perilla(
               'Curva',
@@ -554,13 +554,13 @@ class _DibujoDeCurva extends CustomPainter {
       // Acá espera mientras dure la nota
       final x = l.x(tiempos[k]);
       for (var y = l.y(1); y < l.y(0); y += 7) {
-        c.drawRect(Rect.fromLTWH(x - .75, y, 1.5, 4), tinta(Tono.crema));
+        c.drawRect(Rect.fromLTWH(x - .75, y, 1.5, 4), tinta(Tono.texto));
       }
-      _letra(c, 'S', Offset(x + (x > t.width - 20 ? -9 : 9), l.y(1) - 7), Tono.crema);
+      _letra(c, 'S', Offset(x + (x > t.width - 20 ? -9 : 9), l.y(1) - 7), Tono.texto);
     }
     c.drawPath(
       linea,
-      tinta(Tono.dorado)
+      tinta(Tono.acento)
         ..style = PaintingStyle.stroke
         ..strokeJoin = StrokeJoin.round
         ..strokeWidth = 2,
@@ -571,7 +571,7 @@ class _DibujoDeCurva extends CustomPainter {
       c.drawCircle(
         m,
         si ? 7 : 4.5,
-        tinta(si ? Tono.crema : Tono.dorado)
+        tinta(si ? Tono.texto : Tono.acento)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5,
       );
@@ -579,7 +579,7 @@ class _DibujoDeCurva extends CustomPainter {
     for (var i = 0; i < p.length; i++) {
       final m = Offset(l.x(tiempos[i]), l.y(p[i][1]));
       final si = i == elegido || (toma?.tramo == false && toma?.cual == i);
-      c.drawCircle(m, toma?.tramo == false && si ? 10 : 7, tinta(si ? Tono.crema : Tono.dorado));
+      c.drawCircle(m, toma?.tramo == false && si ? 10 : 7, tinta(si ? Tono.texto : Tono.acento));
       c.drawCircle(m, 2.5, Paint()..color = const Color(0xff000000));
     }
   }

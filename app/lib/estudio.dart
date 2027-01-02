@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'almacen.dart';
 import 'copia.dart';
 import 'motor.dart';
+import 'tema.dart';
 
 /// Lo que comparten las pantallas: el motor, el proyecto abierto, lo que suena y el guardado solo.
 class Estudio extends ChangeNotifier {
@@ -236,12 +237,11 @@ class Estudio extends ChangeNotifier {
   String get usuario => almacen.ajuste('usuario') ?? '';
   set usuario(String n) => almacen.ajustar('usuario', n.trim());
 
-  late final tema = ValueNotifier(almacen.ajuste('tema') == 'granate');
-  bool get granate => tema.value;
-  set granate(bool si) {
-    almacen.ajustar('tema', si ? 'granate' : 'negro');
-    tema.value = si;
-    notifyListeners();
+  /// Antes se guardaba en `tema`, sin el violeta
+  late final tema = ValueNotifier(Tema.values.asNameMap()[almacen.ajuste('paleta')] ?? Tema.violeta);
+  void elegirTema(Tema t) {
+    almacen.ajustar('paleta', t.name);
+    tema.value = t;
   }
 
   int get visualizador => ((almacen.ajuste('visualizador') ?? 0) as int).clamp(0, 5);
